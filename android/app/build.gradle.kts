@@ -27,6 +27,11 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        ndk {
+            // llamadart 的 Android llama.cpp 运行时只支持 arm64-v8a / x86_64；
+            // 不打包没有本地推理运行时的 32 位 ARM，避免安装后无法加载模型。
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
 
     buildTypes {
@@ -34,6 +39,14 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // 某些插件仍带 32 位 ARM 的辅助 .so，但 Flutter/llama.cpp 不支持该 ABI；
+            // 一并排除，确保 APK 只声明可运行的 arm64-v8a 与 x86_64。
+            excludes += "lib/armeabi-v7a/**"
         }
     }
 }

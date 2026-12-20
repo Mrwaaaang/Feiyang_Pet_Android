@@ -59,8 +59,8 @@
 
 ## 下载与安装
 
-- GitHub Releases 提供已签名的 release APK（debug key 签名，仅用于个人侧载；上架商店前请自行替换正式签名）。
-- 要求 **Android 8.0（API 26）及以上**，推荐 arm64-v8a 真机；应用 APK 只包含 llama.cpp 原生运行时（不包含 769 MB 模型权重）。
+- GitHub Releases 提供 release APK（debug keystore 签名，仅用于个人侧载；上架商店前请自行替换正式签名）。
+- 要求 **Android 8.0（API 26）及以上，arm64-v8a 真机或 x86_64 模拟器**；APK 只包含 arm64-v8a / x86_64 两套 llama.cpp 原生运行时（不包含 769 MB 模型权重），不支持 32 位 ARM。
 - 首次打开 → 聊天页 → 「下载 Gemma 3 1B（769 MB）」或右上角模型图标 → 下载并自动加载。也可以提前把 `.gguf` 拷到手机后「导入 GGUF」。
 - 模型较大，建议可用内存 2 GB 以上；低内存设备可导入更小的 135M/360M 级 GGUF 模型。
 
@@ -73,7 +73,7 @@ cd feiyang_pet_android
 flutter pub get
 flutter analyze --no-pub
 flutter test --no-pub
-flutter build apk --release
+flutter build apk --release --target-platform android-arm64,android-x64
 # 产物：build/app/outputs/flutter-apk/app-release.apk
 ```
 
@@ -115,13 +115,13 @@ lib/
 assets/
   images/                       应用图标与飞扬娘角色 WebP
   fonts/                        Chakra Petch / IBM Plex Mono（SIL OFL）
-test/                           单元与 Widget 测试（6 项）
+test/                           单元与 Widget 测试（6 项）+ 可选真实模型联调
 ```
 
 ## 测试与验证
 
 - `flutter analyze --no-pub`：**No issues found**
-- `flutter test --no-pub`：**6 项全部通过**
+- `flutter test --no-pub`：**6 项全部通过 + 1 项真实模型联调按环境变量跳过**
   - `app_logic_test.dart`：节次/容量格式、示例课表/下一节课/增删改持久化、番茄钟完成/暂停/后台时间结算/统计/中途结束不计数。
   - `app_widget_test.dart`：手机尺寸启动与五 Tab 导航、聊天空态与模型下载入口、专注开始/暂停、课表切换星期。
 - **真实 llamadart / llama.cpp 联调**：`test/live_chat_controller_test.dart` 在 Windows 主机加载真实的 Gemma 3 1B GGUF（与 Android 同一套 `ChatController` + llamadart API + llama.cpp 运行时），验证真实流式逐字刷新（首次回答 10 次增量刷新、约 1.7 秒、51 tokens）、多轮上下文、手动停止保留已显示文本并标「已停止」、卸载释放模型。
