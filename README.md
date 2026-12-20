@@ -59,6 +59,8 @@
 
 ## 下载与安装
 
+- **直接下载 APK（v1.0.0，98.3 MB）**：[FeiyangPet-Android-v1.0.0.apk](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/download/v1.0.0/FeiyangPet-Android-v1.0.0.apk)
+- **SHA-256**：`364723becd9c74c3e60feec941a9ecfb90db9980775715c48499227fdaaf56db`
 - GitHub Releases 提供 release APK（debug keystore 签名，仅用于个人侧载；上架商店前请自行替换正式签名）。
 - 要求 **Android 8.0（API 26）及以上，arm64-v8a 真机或 x86_64 模拟器**；APK 只包含 arm64-v8a / x86_64 两套 llama.cpp 原生运行时（不包含 769 MB 模型权重），不支持 32 位 ARM。
 - 首次打开 → 聊天页 → 「下载 Gemma 3 1B（769 MB）」或右上角模型图标 → 下载并自动加载。也可以提前把 `.gguf` 拷到手机后「导入 GGUF」。
