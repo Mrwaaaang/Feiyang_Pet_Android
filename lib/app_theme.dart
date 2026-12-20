@@ -26,6 +26,14 @@ abstract final class FyColors {
 abstract final class FyType {
   static const _mono = 'IBMPlexMono';
   static const _display = 'ChakraPetch';
+  static const _body = 'FyBody';
+  // 自定义英文字体缺中文字形时，显式回退到加载的中文字体/系统字体。
+  static const _fallback = <String>[
+    'FyBody',
+    'Noto Sans CJK SC',
+    'Noto Sans SC',
+    'sans-serif',
+  ];
 
   static TextStyle display(
     double size, {
@@ -35,6 +43,7 @@ abstract final class FyType {
     double? letterSpacing,
   }) => TextStyle(
     fontFamily: _display,
+    fontFamilyFallback: _fallback,
     fontSize: size,
     fontWeight: weight,
     color: color,
@@ -50,6 +59,7 @@ abstract final class FyType {
     double? letterSpacing,
   }) => TextStyle(
     fontFamily: _mono,
+    fontFamilyFallback: _fallback,
     fontSize: size,
     fontWeight: weight,
     color: color,
@@ -63,6 +73,8 @@ abstract final class FyType {
     FontWeight weight = FontWeight.w400,
     double? height,
   }) => TextStyle(
+    fontFamily: _body,
+    fontFamilyFallback: _fallback,
     fontSize: size,
     fontWeight: weight,
     color: color,
@@ -146,7 +158,11 @@ ThemeData buildFyTheme() {
         minimumSize: const Size(44, 44),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(
+          fontFamily: 'FyBody',
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -156,13 +172,21 @@ ThemeData buildFyTheme() {
         minimumSize: const Size(44, 44),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+          fontFamily: 'FyBody',
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: FyColors.accentWarm,
-        textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+          fontFamily: 'FyBody',
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(

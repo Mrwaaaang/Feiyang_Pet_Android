@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:feiyang_pet_android/controllers/chat_controller.dart';
@@ -81,9 +80,7 @@ void main() {
 
       // 长回答生成中途手动停止：保留已显示文本并标「已停止」。
       final stopWatch = Stopwatch()..start();
-      final future = chat.sendMessage(
-        '请从一数到三百，只输出中文数字，用顿号分隔，不要解释。',
-      );
+      final future = chat.sendMessage('请从一数到三百，只输出中文数字，用顿号分隔，不要解释。');
       while (!chat.generating &&
           stopWatch.elapsed < const Duration(seconds: 5)) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -118,7 +115,9 @@ void main() {
       expect(chat.isModelLoaded, isFalse);
       expect(chat.error, isNull);
     },
-    skip: modelPath == null ? '需要设置 FEIYANG_TEST_GGUF_PATH 指向真实 GGUF 文件' : false,
+    skip: modelPath == null
+        ? '需要设置 FEIYANG_TEST_GGUF_PATH 指向真实 GGUF 文件'
+        : false,
     timeout: const Timeout(Duration(minutes: 6)),
   );
 }

@@ -8,6 +8,20 @@
 
 这是飞扬娘桌面助手的 Android 姊妹项目，不复用任何 Windows 插件或 `.exe` 运行时，界面为手机竖屏重新设计，延续桌面版的深色纸面 + 暖橙强调色与角色形象。
 
+## 界面预览
+
+<p align="center">
+  <img src="docs/screenshots/home.png" width="180" alt="今日">
+  <img src="docs/screenshots/chat.png" width="180" alt="聊天">
+  <img src="docs/screenshots/focus.png" width="180" alt="专注">
+</p>
+<p align="center">
+  <img src="docs/screenshots/schedule.png" width="180" alt="课表">
+  <img src="docs/screenshots/profile.png" width="180" alt="我的">
+</p>
+
+> 截图由 Flutter golden 在 390×844 手机视口渲染（测试环境用微软雅黑替代 Android 系统中文字体，真机使用系统字体），用于展示界面布局与配色。
+
 ## 功能
 
 ### 1. 真实离线本地聊天（GGUF / llama.cpp）
@@ -110,7 +124,8 @@ test/                           单元与 Widget 测试（6 项）
 - `flutter test --no-pub`：**6 项全部通过**
   - `app_logic_test.dart`：节次/容量格式、示例课表/下一节课/增删改持久化、番茄钟完成/暂停/后台时间结算/统计/中途结束不计数。
   - `app_widget_test.dart`：手机尺寸启动与五 Tab 导航、聊天空态与模型下载入口、专注开始/暂停、课表切换星期。
-- Release APK 由 `flutter build apk --release` 产出；当前构建机未启用硬件虚拟化（无管理员权限安装模拟器加速驱动），因此模拟器实机截图留给有硬件虚拟化的环境或真机验证。应用内所有页面、状态逻辑和模型下载/加载代码已通过编译与主机测试。
+- **真实 llamadart / llama.cpp 联调**：`test/live_chat_controller_test.dart` 在 Windows 主机加载真实的 Gemma 3 1B GGUF（与 Android 同一套 `ChatController` + llamadart API + llama.cpp 运行时），验证真实流式逐字刷新（首次回答 10 次增量刷新、约 1.7 秒、51 tokens）、多轮上下文、手动停止保留已显示文本并标「已停止」、卸载释放模型。
+- Release APK 由 `flutter build apk --release` 产出；当前构建机未启用硬件虚拟化（无管理员权限安装模拟器加速驱动，模拟器 TCG 软件模式也无法完成启动），因此截图使用 Flutter golden 渲染，Android 真机/模拟器上的界面与原生运行时打包留给有硬件虚拟化的环境或真机验证。应用内所有页面、状态逻辑和模型下载/加载代码已通过编译与主机测试。
 
 ## 隐私
 
