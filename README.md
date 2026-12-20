@@ -179,7 +179,7 @@ test/                           34 项单元/Widget/在线服务 mock 测试 + 3
   - `multimodal_test.dart`（6）：模型目录文件大小/SHA/URL 与两档字段；图片预处理（1400×900 → 1280 宽 JPEG、小图保持、拒绝无效/空图）；初始化与旧 `chat.modelPath` 迁移、E2B 需 mmproj 齐全；纯文字档拒绝图片、E2B 未加载提示；多文件 E2B 下载从 `.part` 的 `Range: bytes=1300-` 续传、双文件 SHA-256 通过、删除释放；下载内容哈希不符会清理文件并报错。
   - `multimodal_widget_test.dart`（2）：模型面板两端档位、下载前确认（3.17 GB / 8 GB+ / 断点续传说明）；多模态聊天图片消息气泡、待发送缩略图/移除、无文字仅图片发送。
 - **真实 Gemma 4 E2B 多模态联调（Windows 主机，设置 `FEIYANG_TEST_MULTIMODAL_ROOT`）通过**：用同一套 `ChatController` + llamadart/llama.cpp CPU 运行时加载真实 Q4_0 主模型 + Q8_0 mmproj（3.1 秒）；对一张包含红圆、蓝方、绿条与文字 “APPLE 42” 的测试图提问，**5 次流式增量刷新、13.2 秒、73 tokens**，中文回答正确识别「红色圆形、蓝色方形、绿色横条、APPLE 42」；追问形状回答「圆、方和条状」；清空后仅发图片也能回答。
-- **真实 Gemma 3 1B 联调（Windows 主机，`FEIYANG_TEST_GGUF_PATH`）**：10 次流式增量、约 1.7 秒、51 tokens、多轮与停止/卸载正常（沿用）。
+- **真实 Gemma 3 1B 联调（Windows 主机，`FEIYANG_TEST_GGUF_PATH`）**：v1.2.0 回归通过——10 次流式增量、约 1.9 秒、58 tokens、多轮与停止/卸载正常。
 - **真实更新服务器联调（`FEIYANG_LIVE_UPDATE_TEST=1`）**：用 `UpdateController` 访问 `https://feiyangup.misakamikoto.com.cn`，v1.2.0/3 清单（106,396,536 字节、4 条说明）Ed25519 验签通过 → 完整下载 APK（**407 次进度更新**，约 22 秒）→ 核对大小/SHA-256 → 安装器桩收到文件路径；公网 `health.updateAndroid = 1.2.0/3`，Windows `update = 0.5.4/9` 保持不变。
 - **APK 校验**：`aapt2 dump badging` 确认 `com.mrwaaaang.feiyang_pet_android` **v1.2.0（versionCode 3）**，权限仅 `INTERNET` + `REQUEST_INSTALL_PACKAGES`（及 Android 自动生成的动态接收器权限）；`native-code` 仅 `arm64-v8a` / `x86_64`，含两套 ggml/llama/llamadart 原生库与 `scu_ocr_lite` OCR 模型；`apksigner verify` 通过（debug keystore）。
 - **公网模型文件**：主模型 `Content-Range: bytes 0-15/2841481184`、mmproj `bytes 0-15/557368096`，均为 HTTP 206/`GGUF` 魔数，Range 可用于断点下载。
