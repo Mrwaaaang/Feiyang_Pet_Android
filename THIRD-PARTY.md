@@ -11,5 +11,10 @@
 | Gemma 3 1B Instruct GGUF（推荐模型，不随 APK/源码分发） | 本地聊天模型 | Google，Gemma Terms of Use（https://ai.google.dev/gemma/terms） |
 | 飞扬娘角色插画与 WebP 资产 | 应用内角色形象 | 角色形象初稿 MisakaMikotoOmO，来自飞扬娘桌面项目，AGPL-3.0 |
 | Chakra Petch、IBM Plex Mono 字体 | 标题/等宽数字 | SIL Open Font License 1.1 |
+| cryptography | Ed25519 更新清单验签 | Apache-2.0 |
+| crypto | APK SHA-256 校验 | BSD-3-Clause |
+| open_filex | 把已校验 APK 交给 Android 系统安装器 | BSD-3-Clause |
+| dart_sm | 川大统一认证密码 SM2 加密（桌面同款） | Apache-2.0 |
+| scu_ocr_lite（固定 git ref） | 统一认证验证码本机纯 Dart OCR | Apache-2.0（https://github.com/The-Brotherhood-of-SCU/scu_ocr_lite_dart） |
 
 推荐模型权重与 llama.cpp 原生运行时均不在本仓库提交；运行时由 llamadart 的构建钩子在构建时下载，模型只在用户主动下载时获取。你分发本应用或模型时须自行遵守对应许可与条款。

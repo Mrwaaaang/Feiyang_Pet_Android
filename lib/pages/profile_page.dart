@@ -3,12 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import '../app_theme.dart';
 import '../chat_sheets.dart';
 import '../controllers/chat_controller.dart';
+import '../controllers/update_controller.dart';
+import '../update_panel.dart';
 import '../widgets.dart';
 
 class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key, required this.chat});
+  const ProfilePage({super.key, required this.chat, required this.update});
 
   final ChatController chat;
+  final UpdateController update;
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +70,7 @@ class ProfilePage extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'FEIYANG · ANDROID · v1.0.0',
+                          'FEIYANG · ANDROID · v${update.currentVersion}',
                           style: FyType.mono(
                             9.5,
                             color: FyColors.dim,
@@ -132,6 +135,9 @@ class ProfilePage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
+            const SectionHeader(title: '软件更新', caption: '与桌面版同地址'),
+            UpdatePanel(update: update),
+            const SizedBox(height: 20),
             const SectionHeader(
               title: '数据与隐私',
               caption: 'Know where your data lives',
@@ -163,11 +169,12 @@ class ProfilePage extends StatelessWidget {
               padding: EdgeInsets.zero,
               child: Column(
                 children: [
-                  const _SettingTile(
+                  _SettingTile(
                     icon: Icons.auto_awesome_rounded,
                     iconColor: FyColors.accentWarm,
                     title: '飞扬娘 · 随身版',
-                    subtitle: '版本 1.0.0（build 1） · 来自飞扬娘桌面助手',
+                    subtitle:
+                        '版本 ${update.currentVersion}（build ${update.currentBuild}） · 来自飞扬娘桌面助手',
                   ),
                   const Divider(height: 1, indent: 58),
                   _SettingTile(
@@ -179,7 +186,8 @@ class ProfilePage extends StatelessWidget {
                     onTap: () => showLicensePage(
                       context: context,
                       applicationName: '飞扬娘 · 随身版',
-                      applicationVersion: '1.0.0+1',
+                      applicationVersion:
+                          '${update.currentVersion}+${update.currentBuild}',
                       applicationLegalese:
                           'AGPL-3.0 · 角色形象初稿 MisakaMikotoOmO\n'
                           '本地推理：llamadart / llama.cpp (MIT)\n'

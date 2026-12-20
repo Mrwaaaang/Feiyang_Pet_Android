@@ -62,6 +62,16 @@ void main() {
     expect(find.text('课表'), findsOneWidget);
     expect(find.text('我的'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('我的'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('软件更新'), findsOneWidget);
+    expect(find.text('当前 v1.1.0（build 2）'), findsOneWidget);
+    expect(find.text('与桌面版同地址'), findsOneWidget);
+    expect(find.textContaining('feiyangup.misakamikoto.com.cn'), findsWidgets);
+    expect(find.text('检查更新'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('聊天页空状态提示下载本地模型并打开模型面板', (tester) async {

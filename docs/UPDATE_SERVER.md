@@ -1,0 +1,106 @@
+# Android 更新服务器
+
+Android 版与桌面版共用同一个更新服务器地址：
+
+```
+https://feiyangup.misakamikoto.com.cn
+```
+
+服务器已在 **FeiyangUpdateServer v1.0.1** 新增 Android 通道；原有 Windows x64/arm64 与 DLC 数据、路由和签名规则保持不变。
+
+## 路由
+
+| 方法与路径 | 用途 |
+|---|---|
+| `GET /api/update/android/stable.json` | Android 稳定通道清单（Ed25519 签名封装） |
+| `GET /files/...` | APK / 更新包静态文件（支持单段 Range 与哈希校验） |
+| `GET /health` | 新增 `updateAndroid: {version, build}`；原 `update`（Windows x64）与 `updateArm64` 保留 |
+| `GET /api/update/windows-x64/stable.json` | 桌面 Windows x64（不变） |
+| `GET /api/update/windows-arm64/stable.json` | 桌面 Windows ARM64（不变） |
+| `GET /api/dlc/catalog.json` | 桌面 DLC（不变） |
+
+数据目录布局（相对更新服务器根目录）：
+
+```text
+data/update/android/stable.json
+data/files/update/android/FeiyangPet-Android-v1.1.0.apk
+```
+
+## 清单封装
+
+与桌面相同的签名封装：
+
+```json
+{
+  "schema": 1,
+  "keyId": "feiyang-local-v1",
+  "payload": "<base64(UTF-8 JSON)>",
+  "signature": "<base64(Ed25519 over raw payload bytes)>"
+}
+```
+
+Ed25519 公钥（客户端内置，与桌面共用）：
+
+```
+e43v4RfO/2xtdhXxGpdnhRxZ1TgckdZzt0SPsfdOXI8=
+```
+
+`payload` 的规范 JSON 使用 `sort_keys=True, separators=(",", ":"), ensure_ascii=False`；签名覆盖原始 payload 字节。Android 清单字段：
+
+```json
+{
+  "schema": 1,
+  "channel": "stable",
+  "platform": "android",
+  "version": "1.1.0",
+  "build": 2,
+  "minSupportedBuild": 1,
+  "publishedAt": "2026-12-21T02:04:23+0800",
+  "notes": ["更新说明，一行一条"],
+  "package": {
+    "url": "/files/update/android/FeiyangPet-Android-v1.1.0.apk",
+    "sha256": "aab15a4b7831e028e9d4f4f46fbd8994712a653b49e586f6433c20fdd1b0d574",
+    "size": 106002908
+  }
+}
+```
+
+Android 客户端校验：
+
+1. 解析封装 → 查 `keyId` 公钥 → Ed25519 验签原始 payload 字节 → 解析 JSON。
+2. 平台必须为 `android`；`build` 为整数；`package.url` 解析为 HTTP(S)；`sha256` 为 64 位十六进制；`size > 0`。
+3. 比较清单 `build` 与本机 `kAppBuild`（v1.1.0 = 2）：大于才提示更新。
+4. 下载到应用文档目录 `updates/FeiyangPet-Android-v<version>.apk.part` → 核对收到的字节数 → SHA-256 → 重命名为最终文件 → 调起系统安装器。`build` 相同且本机已有哈希正确的同名 APK 时直接复用，不重复下载。
+
+## 发布新版本
+
+1. 把 `pubspec.yaml` 的 `version` 改为 `x.y.z+build`，同步 `lib/controllers/update_controller.dart` 的 `kAppVersion` / `kAppBuild`。
+2. `flutter build apk --release --target-platform android-arm64,android-x64`。
+3. 用仓库外的签名私钥生成清单（私钥不提交到 git，也不进 APK）：
+
+   ```powershell
+   .\.tools\server-venv\Scripts\python.exe tool\publish_android_manifest.py `
+     --apk dist\FeiyangPet-Android-v1.1.0.apk `
+     --version 1.1.0 --build 2 --min-supported 1 `
+     --notes-file release-notes.txt `
+     --private-key .\.tools\update-keys\ed25519_private.key `
+     --output dist\android-stable.json
+   ```
+
+   `tool/publish_android_manifest.py` 依赖 `cryptography`。脚本会计算 APK 的 SHA-256 与大小，生成 `/files/update/android/FeiyangPet-Android-v<version>.apk` 路径的清单；也可用 `--url` 自定义仍在 `/files/...` 下的路径。
+
+4. 将 APK、清单放入更新服务器的数据目录；替换 `FeiyangUpdateServer.exe`（v1.0.1 或更新）后重启服务。
+5. 验证：
+
+   ```powershell
+   Invoke-RestMethod https://feiyangup.misakamikoto.com.cn/health
+   Invoke-WebRequest https://feiyangup.misakamikoto.com.cn/api/update/android/stable.json
+   ```
+
+   `health.updateAndroid` 应为 `{version, build}`；用 `curl -r 0-15` 确认 APK 支持 Range/HTTP 206；完整下载后核对大小与 SHA-256。
+
+## 本次部署记录
+
+- 服务器 exe 由 `server_source/update_server.py` 用 PyInstaller 6.22.3 打成单文件 `FeiyangUpdateServer.exe`（v1.0.1，支持 Android 路由与 `health.updateAndroid`）。
+- 数据同步/重启脚本：`work/server-bundle/finish-deploy-android-v110.ps1`（本机工作区，不属于 Android 仓库）；它保留旧 exe 为 `.bak-before-android`，保留 Windows/DLC 数据。
+- 公网地址仍为 `https://feiyangup.misakamikoto.com.cn`；`health.update` 保持桌面 `0.5.4/9`。

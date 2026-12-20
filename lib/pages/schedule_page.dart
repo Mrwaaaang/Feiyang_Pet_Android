@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_theme.dart';
 import '../controllers/schedule_controller.dart';
 import '../models.dart';
+import '../schedule_import_sheet.dart';
 import '../widgets.dart';
 
 const List<Color> _courseColors = [
@@ -110,6 +111,14 @@ class _SchedulePageState extends State<SchedulePage> {
     if (confirmed == true) await schedule.restoreSamples();
   }
 
+  Future<void> _openImport() async {
+    final count = await showScheduleImportSheet(context, schedule: schedule);
+    if (count == null || !mounted) return;
+    setState(() => _weekday = DateTime.now().weekday);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('已导入 $count 条课表安排，保存在本机。')));
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -127,14 +136,29 @@ class _SchedulePageState extends State<SchedulePage> {
         return FyPageBody(
           title: '课表',
           subtitle: 'SCHEDULE · OFFLINE',
-          trailing: FilledButton.icon(
-            onPressed: () => _openEditor(),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 13),
-            ),
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('添加'),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _openImport,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                icon: const Icon(Icons.file_download_outlined, size: 17),
+                label: const Text('导入'),
+              ),
+              const SizedBox(width: 6),
+              FilledButton.icon(
+                onPressed: () => _openEditor(),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 11),
+                ),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('添加'),
+              ),
+            ],
           ),
           children: [
             Row(

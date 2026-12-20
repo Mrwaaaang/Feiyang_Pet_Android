@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models.dart';
+import '../schedule/scheduled_course.dart';
 
 /// 离线课表：首次给出一份示例课表，用户可增删改并按星期查看。
 class ScheduleController extends ChangeNotifier {
@@ -155,6 +156,66 @@ class ScheduleController extends ChangeNotifier {
 
   Future<void> restoreSamples() async {
     _courses = List<Course>.of(sampleCourses());
+    _notify();
+    await _save();
+  }
+
+  /// 把桌面版 `ScheduledCourse`（教务 xkxx 格式）转换为随身版课表条目。
+  /// 每一条「星期 + 节次 + 地点」的上课安排转为一条可编辑的 Course；
+  /// 同名课程共用颜色。桌面版的教学周信息不参与手机课表的按周显示。
+  static List<Course> coursesFromScheduled(List<ScheduledCourse> imported) {
+    final result = <Course>[];
+    var serial = 0;
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    for (final course in imported) {
+      if (course.name.trim().isEmpty) continue;
+      final colorIndex =
+          course.name.codeUnits.fold<int>(0, (sum, unit) => sum + unit) % 6;
+      for (final meeting in course.meetings) {
+        if (meeting.dayOfWeek < 1 || meeting.dayOfWeek > 7) {
+          throw FormatException('课程「${course.name}」的星期数据无效。');
+        }
+        if (meeting.startSection < 1 ||
+            meeting.startSection > kSectionStarts.length ||
+            meeting.endSection < meeting.startSection ||
+            meeting.endSection > kSectionEnds.length) {
+          throw FormatException(
+            '课程「${course.name}」的上课节次（${meeting.startSection}–'
+            '${meeting.endSection}）超出随身版课表支持的 '
+            '${kSectionStarts.length} 节范围。',
+          );
+        }
+        result.add(
+          Course(
+            id: 'imported-$stamp-${serial++}',
+            name: course.name.trim(),
+            location: meeting.location.trim(),
+            teacher: course.teacher.trim(),
+            weekday: meeting.dayOfWeek,
+            startSection: meeting.startSection,
+            endSection: meeting.endSection,
+            colorIndex: colorIndex,
+          ),
+        );
+      }
+    }
+    if (result.isEmpty) {
+      throw const FormatException('没有可导入的上课安排。');
+    }
+    return result;
+  }
+
+  /// 用导入的教务课表替换本机课表，返回生成的课表条目数。
+  Future<int> importScheduledCourses(List<ScheduledCourse> imported) async {
+    final converted = coursesFromScheduled(imported);
+    _courses = converted;
+    _notify();
+    await _save();
+    return converted.length;
+  }
+
+  Future<void> replaceAllCourses(List<Course> courses) async {
+    _courses = List<Course>.of(courses);
     _notify();
     await _save();
   }

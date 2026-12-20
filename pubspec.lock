@@ -90,13 +90,21 @@ packages:
     source: hosted
     version: "0.3.5+5"
   crypto:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: crypto
       sha256: e3626ae6270383c9e3a549f34c9e4cd26c09ae6a9adaab2bf4737a00340efdc4
       url: "https://pub.dev"
     source: hosted
     version: "3.0.8"
+  cryptography:
+    dependency: "direct main"
+    description:
+      name: cryptography
+      sha256: "3eda3029d34ec9095a27a198ac9785630fe525c0eb6a49f3d575272f8e792ef0"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.9.0"
   cupertino_icons:
     dependency: "direct main"
     description:
@@ -113,6 +121,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.8"
+  dart_sm:
+    dependency: "direct main"
+    description:
+      name: dart_sm
+      sha256: b7e76b956a87fca4a23478b6557c584e1ae643eddd5407ff18762dea7949de22
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.4"
   dbus:
     dependency: transitive
     description:
@@ -389,6 +405,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "9.6.4"
+  open_filex:
+    dependency: "direct main"
+    description:
+      name: open_filex
+      sha256: "0c3fe80e73f0b3200fef6e175b83dae9790dd23c9cdbb6d15f46e2ff10ae84ad"
+      url: "https://pub.dev"
+    source: hosted
+    version: "5.0.0"
   package_config:
     dependency: transitive
     description:
@@ -501,6 +525,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.1"
+  scu_ocr_lite:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: "6fa09e88676505e2e55376456c1b7716f07a6112"
+      resolved-ref: "6fa09e88676505e2e55376456c1b7716f07a6112"
+      url: "https://github.com/The-Brotherhood-of-SCU/scu_ocr_lite_dart.git"
+    source: git
+    version: "2.0.0"
   shared_preferences:
     dependency: "direct main"
     description:

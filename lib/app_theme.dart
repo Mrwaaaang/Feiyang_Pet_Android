@@ -20,6 +20,7 @@ abstract final class FyColors {
   static const info = Color(0xFF7FB2EA);
   static const work = Color(0xFFF0A84A);
   static const warn = Color(0xFFE5C24A);
+  static const danger = Color(0xFFFF6B6B);
   static const onAccent = Color(0xFF17181C);
 }
 

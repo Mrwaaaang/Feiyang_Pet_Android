@@ -7,6 +7,7 @@ import 'app_theme.dart';
 import 'controllers/chat_controller.dart';
 import 'controllers/focus_controller.dart';
 import 'controllers/schedule_controller.dart';
+import 'controllers/update_controller.dart';
 import 'models.dart';
 import 'pages/chat_page.dart';
 import 'pages/focus_page.dart';
@@ -39,6 +40,7 @@ class _FeiyangMobileAppState extends State<FeiyangMobileApp>
   final FocusController _focus = FocusController();
   final ScheduleController _schedule = ScheduleController();
   final ChatController _chat = ChatController();
+  final UpdateController _updates = UpdateController();
   int _index = 0;
   bool _ready = false;
   String? _initError;
@@ -52,7 +54,12 @@ class _FeiyangMobileAppState extends State<FeiyangMobileApp>
 
   Future<void> _initialize() async {
     try {
-      await Future.wait([_focus.init(), _schedule.init(), _chat.init()]);
+      await Future.wait([
+        _focus.init(),
+        _schedule.init(),
+        _chat.init(),
+        _updates.init(),
+      ]);
       if (mounted) setState(() => _ready = true);
     } catch (e) {
       if (mounted) setState(() => _initError = e.toString());
@@ -70,6 +77,7 @@ class _FeiyangMobileAppState extends State<FeiyangMobileApp>
     _focus.dispose();
     _schedule.dispose();
     _chat.dispose();
+    _updates.dispose();
     super.dispose();
   }
 
@@ -113,7 +121,7 @@ class _FeiyangMobileAppState extends State<FeiyangMobileApp>
                         ChatPage(chat: _chat),
                         FocusPage(focus: _focus),
                         SchedulePage(schedule: _schedule),
-                        ProfilePage(chat: _chat),
+                        ProfilePage(chat: _chat, update: _updates),
                       ],
                     ),
                     bottomNavigationBar: keyboardOpen
