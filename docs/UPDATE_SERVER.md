@@ -104,3 +104,15 @@ Android 客户端校验：
 - 服务器 exe 由 `server_source/update_server.py` 用 PyInstaller 6.22.3 打成单文件 `FeiyangUpdateServer.exe`（v1.0.1，支持 Android 路由与 `health.updateAndroid`）。
 - 数据同步/重启脚本：`work/server-bundle/finish-deploy-android-v110.ps1`（本机工作区，不属于 Android 仓库）；它保留旧 exe 为 `.bak-before-android`，保留 Windows/DLC 数据。
 - 公网地址仍为 `https://feiyangup.misakamikoto.com.cn`；`health.update` 保持桌面 `0.5.4/9`。
+
+### v1.2.0（多模态模型档位）
+
+- Android 清单 `version 1.2.0 / build 3`，APK 大小 `106,396,536` 字节，SHA-256
+  `af284dd54a63912338cd49e50102b7d5d114f5c8fd8ba5d96ba71f2aad3f036f`；
+  文件 `/files/update/android/FeiyangPet-Android-v1.2.0.apk`。
+- 新模型（不在清单内，通过 `/models/mobile/` 静态路径托管）：
+  - `/models/mobile/gemma-4-E2B-it-Q4_0.gguf`，2,841,481,184 bytes，SHA-256 `8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52`
+  - `/models/mobile/mmproj-gemma-4-E2B-it-Q8_0.gguf`，557,368,096 bytes，SHA-256 `042cc2561806cd3b5cb5efb25cab76911e3100c43cc09d854904f921924b1429`
+  - 来源 `ggml-org/gemma-4-E2B-it-GGUF`（ModelScope 官方镜像分段下载并校验官方 SHA-256），放在共享模型目录 `Z:\FeiyangModels\mobile\`，无需更新 exe 即可通过 `/models/mobile/...` 访问。
+  - 公网 Range 验证：HTTP 206，`bytes 0-15/2841481184` 与 `bytes 0-15/557368096`，前四字节 `GGUF`。
+- 更新服务器 exe 保持 v1.0.1；数据目录 `data/update/android/stable.json` 与 `data/files/update/android/FeiyangPet-Android-v1.2.0.apk` 更新，Windows 数据不动。

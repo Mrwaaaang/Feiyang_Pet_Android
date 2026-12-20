@@ -5,6 +5,7 @@ import '../chat_sheets.dart';
 import '../controllers/chat_controller.dart';
 import '../controllers/focus_controller.dart';
 import '../controllers/schedule_controller.dart';
+import '../model_catalog.dart';
 import '../models.dart';
 import '../widgets.dart';
 
@@ -152,7 +153,9 @@ class HomePage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          chat.isModelLoaded ? '本地模型已就绪' : '本地聊天 · 等你来聊',
+                          chat.isModelLoaded
+                              ? (chat.supportsImages ? '本地多模态已就绪' : '本地模型已就绪')
+                              : '本地聊天 · 等你来聊',
                           style: FyType.body(
                             14.5,
                             color: FyColors.ink,
@@ -162,10 +165,10 @@ class HomePage extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           chat.isModelLoaded
-                              ? '${chat.modelFileName} · 断网也能回答你的问题'
+                              ? '${chat.displayModelName} · 断网也能${chat.supportsImages ? '看图问答' : '回答你的问题'}'
                               : chat.loadingModel
                               ? '正在加载本地模型…'
-                              : '下载一次 Gemma 3 1B，之后完全离线对话',
+                              : '下载 Gemma 3 1B 或 Gemma 4 E2B 多模态，之后完全离线',
                           style: FyType.body(
                             12,
                             color: FyColors.gray,
@@ -186,7 +189,13 @@ class HomePage extends StatelessWidget {
                     FilledButton(
                       onPressed: () {
                         if (chat.hasModelFile && !chat.isModelLoaded) {
-                          chat.loadModelFromPath(chat.modelPath!);
+                          final path = chat.modelPath;
+                          if (chat.activeModelId == kCustomModelId &&
+                              path != null) {
+                            chat.loadModelFromPath(path);
+                          } else {
+                            chat.loadModelById(chat.activeModelId);
+                          }
                           onNavigate(1);
                         } else if (chat.isModelLoaded) {
                           onNavigate(1);

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:llamadart/llamadart.dart';
@@ -9,31 +10,40 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../image_utils.dart';
+import '../model_catalog.dart';
 import '../models.dart';
 
-const String kMobileModelUrl =
-    'https://feiyangup.misakamikoto.com.cn/models/mobile/gemma-3-1b-it-Q4_K_M.gguf';
+const String kMobileModelUrl = '$kMobileModelBaseUrl/gemma-3-1b-it-Q4_K_M.gguf';
 const String kMobileModelName = 'Gemma 3 1B · Q4_K_M';
 const int kMobileModelBytes = 806058400;
 const String kDefaultChatPersonality = '温柔、自然、简洁，偶尔有点小傲娇，会认真帮用户解决问题。';
 
 const String _baseSystemPrompt =
     '你是「飞扬娘」，住在用户 Android 手机里的离线 AI 小助手。'
-    '用简体中文自然、简洁地回答；不确定时直接说明。';
+    '用简体中文自然、简洁地回答；不确定时直接说明。'
+    '当用户发来图片时，先认真观察图片中真正可见的内容再回答，看不清的细节不要编造。';
 
-/// 本地离线聊天：下载/加载 GGUF、流式生成、停止与多轮历史。
+/// 本地离线聊天：多模型档位管理、断点下载/哈希校验、流式生成与图片输入。
 ///
-/// 推理完全在手机端 llama.cpp 中完成；只有首次下载模型权重会访问网络。
+/// 推理完全在手机端 llama.cpp 中完成；只有下载模型权重会访问网络。
 class ChatController extends ChangeNotifier {
-  ChatController({http.Client Function()? httpClientFactory})
-    : _httpClientFactory = httpClientFactory ?? http.Client.new;
+  ChatController({
+    http.Client Function()? httpClientFactory,
+    List<LocalModelSpec>? catalog,
+  }) : _httpClientFactory = httpClientFactory ?? http.Client.new,
+       _catalog = catalog ?? kModelCatalog;
 
   static const _prefsPersonality = 'chat.personality';
   static const _prefsModelPath = 'chat.modelPath';
+  static const _prefsModelId = 'chat.modelId';
   static const _maxContextMessages = 10;
+  static const _maxVisionContextMessages = 4;
   static const _maxTokens = 512;
+  static const _downloadChunkNotify = 256 * 1024;
 
   final http.Client Function() _httpClientFactory;
+  final List<LocalModelSpec> _catalog;
   SharedPreferences? _prefs;
   LlamaEngine? _engine;
   StreamSubscription<LlamaCompletionChunk>? _subscription;
@@ -42,42 +52,105 @@ class ChatController extends ChangeNotifier {
 
   final List<ChatMessage> _messages = [];
   String _personality = kDefaultChatPersonality;
+  String _modelId = kGemma3ModelId;
   String? _modelPath;
+  String? _mmprojPath;
   String? _loadedModelPath;
+  bool _engineSupportsVision = false;
   String? _error;
   String? _notice;
   bool _loadingModel = false;
   bool _generating = false;
   bool _downloading = false;
   bool _importing = false;
+  bool _attachingImage = false;
+  String? _downloadingModelId;
+  String? _downloadingFileName;
   int _downloadReceived = 0;
   int _downloadTotal = 0;
   int _generationToken = 0;
   int _nextId = 1;
   bool _disposed = false;
   Directory? _modelsDir;
+  Uint8List? _pendingImageBytes;
+  String? _pendingImageName;
+  int? _pendingImageWidth;
+  int? _pendingImageHeight;
 
   List<ChatMessage> get messages => List.unmodifiable(_messages);
   String get personality => _personality;
-  bool get hasModelFile => _modelPath != null && File(_modelPath!).existsSync();
-  String? get modelPath => _modelPath;
+  bool get hasModelFile => _selectedCatalogSpec != null
+      ? _catalogSpecReady(_selectedCatalogSpec!)
+      : _modelPath != null && File(_modelPath!).existsSync();
+  String? get modelPath {
+    final spec = _selectedCatalogSpec;
+    if (spec != null && _modelsDir != null) {
+      return p.join(_modelsDir!.path, spec.primaryFile.fileName);
+    }
+    return _modelPath;
+  }
+
   String? get loadedModelPath => _loadedModelPath;
-  String get modelFileName => _modelPath == null ? '' : p.basename(_modelPath!);
+  String? get mmprojPath => _mmprojPath;
+  String get modelFileName => modelPath == null ? '' : p.basename(modelPath!);
+  String get activeModelId => _modelId;
+  String get displayModelName {
+    final spec = _selectedCatalogSpec;
+    if (spec != null) return spec.name;
+    final path = _modelPath;
+    return path == null ? '未选择模型' : p.basename(path);
+  }
+
+  LocalModelSpec? _specById(String? id) {
+    if (id == null) return null;
+    for (final spec in _catalog) {
+      if (spec.id == id) return spec;
+    }
+    return null;
+  }
+
+  LocalModelSpec? _specForFileName(String fileName) {
+    for (final spec in _catalog) {
+      if (spec.primaryFile.fileName == fileName) return spec;
+    }
+    return null;
+  }
+
+  LocalModelSpec? get _selectedCatalogSpec => _specById(_modelId);
   bool get isModelLoaded => _engine != null && !_loadingModel;
   bool get loadingModel => _loadingModel;
   bool get generating => _generating;
   bool get downloading => _downloading;
   bool get importing => _importing;
-  bool get busy => _loadingModel || _downloading || _importing;
-  bool get canSend => isModelLoaded && !_generating && !_loadingModel;
+  bool get attachingImage => _attachingImage;
+  bool get busy =>
+      _loadingModel || _downloading || _importing || _attachingImage;
+  bool get canSend =>
+      isModelLoaded && !_generating && !_loadingModel && !_attachingImage;
+  bool get supportsImages => _engine != null && _engineSupportsVision;
+  bool get canAttachImage => supportsImages && !_generating && !busy;
   String? get error => _error;
   String? get notice => _notice;
   int get downloadReceived => _downloadReceived;
   int get downloadTotal => _downloadTotal;
+  String? get downloadingModelId => _downloadingModelId;
+  String? get downloadingFileName => _downloadingFileName;
+  Uint8List? get pendingImageBytes => _pendingImageBytes;
+  String? get pendingImageName => _pendingImageName;
+  int? get pendingImageWidth => _pendingImageWidth;
+  int? get pendingImageHeight => _pendingImageHeight;
   double? get downloadProgress {
     if (_downloadTotal <= 0) return null;
     return (_downloadReceived / _downloadTotal).clamp(0.0, 1.0);
   }
+
+  bool isCatalogModelReady(String id) {
+    final spec = _specById(id);
+    return spec != null && _catalogSpecReady(spec);
+  }
+
+  bool isModelDownloading(String id) =>
+      _downloading && _downloadingModelId == id;
 
   String get systemPrompt {
     final custom = _personality.trim();
@@ -96,28 +169,43 @@ class ChatController extends ChangeNotifier {
     final root = await getApplicationSupportDirectory();
     _modelsDir = Directory(p.join(root.path, 'models'));
     await _modelsDir!.create(recursive: true);
+
     final savedPath = _prefs!.getString(_prefsModelPath);
-    if (savedPath != null && File(savedPath).existsSync()) {
+    final savedId = _prefs!.getString(_prefsModelId);
+    final inferred = savedPath == null
+        ? null
+        : _specForFileName(p.basename(savedPath));
+    if (savedId != null && _specById(savedId) != null) {
+      _modelId = savedId;
+    } else if (inferred != null) {
+      _modelId = inferred.id;
+    } else if (savedPath != null && File(savedPath).existsSync()) {
+      _modelId = kCustomModelId;
       _modelPath = savedPath;
     } else {
-      // 如果之前下载过（但偏好丢失），自动识别应用目录里的第一个 GGUF。
-      final files = _foundGgufFiles();
-      if (files.isNotEmpty) _modelPath = files.first.path;
+      _modelId = kGemma3ModelId;
+      _modelPath = savedPath;
+    }
+    if (_selectedCatalogSpec != null) {
+      // 目录档位总是从应用私有 models 目录读取，避免路径与 mmproj 失配。
+      _modelPath = null;
     }
     _notify();
   }
 
-  List<File> _foundGgufFiles() {
+  File _catalogFile(LocalModelSpec spec, int index) =>
+      File(p.join(_modelsDir!.path, spec.files[index].fileName));
+
+  bool _catalogSpecReady(LocalModelSpec spec) {
     final dir = _modelsDir;
-    if (dir == null || !dir.existsSync()) return const [];
-    final files =
-        dir
-            .listSync()
-            .whereType<File>()
-            .where((f) => f.path.toLowerCase().endsWith('.gguf'))
-            .toList()
-          ..sort((a, b) => b.lengthSync().compareTo(a.lengthSync()));
-    return files;
+    if (dir == null) return false;
+    for (final fileSpec in spec.files) {
+      final file = File(p.join(dir.path, fileSpec.fileName));
+      if (!file.existsSync() || file.lengthSync() != fileSpec.bytes) {
+        return false;
+      }
+    }
+    return true;
   }
 
   void _notify() {
@@ -137,6 +225,10 @@ class ChatController extends ChangeNotifier {
   void clearMessages() {
     if (_generating) return;
     _messages.clear();
+    _pendingImageBytes = null;
+    _pendingImageName = null;
+    _pendingImageWidth = null;
+    _pendingImageHeight = null;
     _error = null;
     _notice = null;
     _notify();
@@ -149,99 +241,222 @@ class ChatController extends ChangeNotifier {
     _notify();
   }
 
-  /// 下载内置推荐的 Gemma 3 1B GGUF 到应用私有目录，并自动加载。
-  Future<void> downloadRecommendedModel() async {
+  void clearPendingImage() {
+    if (_pendingImageBytes == null && _pendingImageName == null) return;
+    _pendingImageBytes = null;
+    _pendingImageName = null;
+    _pendingImageWidth = null;
+    _pendingImageHeight = null;
+    _notify();
+  }
+
+  /// 读取并缩放相册图片，附加到下一条消息；尚未发送前可在输入框上方移除。
+  Future<void> attachImageFromPath(String path) async {
+    try {
+      final file = File(path);
+      if (!await file.exists()) {
+        throw const FormatException('图片文件不存在。');
+      }
+      await attachImageBytes(await file.readAsBytes(), name: p.basename(path));
+    } catch (error) {
+      _error = '图片读取失败：${_friendlyError(error)}';
+      _notify();
+    }
+  }
+
+  Future<void> attachImageBytes(Uint8List raw, {String? name}) async {
     if (busy || _generating) return;
-    final dir = _modelsDir;
-    if (dir == null) {
-      _error = '应用存储目录尚未准备好，请稍后再试。';
+    if (!supportsImages) {
+      final spec = _selectedCatalogSpec;
+      _error = spec != null && spec.multimodal
+          ? '请先在「本地模型管理」加载 Gemma 4 E2B 多模态模型，再发送图片。'
+          : '当前模型只支持文字输入。请在「本地模型管理」切换到 Gemma 4 E2B 多模态。';
       _notify();
       return;
     }
-    final fileName = p.basename(Uri.parse(kMobileModelUrl).path);
-    final target = File(p.join(dir.path, fileName));
-    if (target.existsSync() &&
-        await target.length() >= kMobileModelBytes * 0.99) {
-      _modelPath = target.path;
-      await loadModelFromPath(target.path);
+    _attachingImage = true;
+    _error = null;
+    _notify();
+    try {
+      final prepared = await prepareChatImage(raw);
+      _pendingImageBytes = prepared.bytes;
+      _pendingImageName = name ?? '图片';
+      _pendingImageWidth = prepared.width;
+      _pendingImageHeight = prepared.height;
+    } catch (error) {
+      _error = '图片处理失败：${_friendlyError(error)}';
+    } finally {
+      _attachingImage = false;
+      _notify();
+    }
+  }
+
+  /// 兼容旧入口：下载并加载轻量 Gemma 3 1B。
+  Future<void> downloadRecommendedModel() => downloadModel(kGemma3ModelId);
+
+  /// 下载某个目录档位的全部文件（E2B 包括主模型 + mmproj），完成后加载。
+  /// 已存在且 SHA-256 正确的文件会跳过；中断的 `.part` 会用 HTTP Range 续传。
+  Future<void> downloadModel(String modelId) async {
+    if (busy || _generating) return;
+    final spec = _specById(modelId);
+    final dir = _modelsDir;
+    if (spec == null || dir == null) {
+      _error = '模型存储目录尚未准备好，请稍后再试。';
+      _notify();
       return;
     }
-    final part = File('${target.path}.part');
+    if (_catalogSpecReady(spec)) {
+      _notice = '模型已下载，正在加载…';
+      _notify();
+      await loadModelById(spec.id);
+      return;
+    }
     _downloading = true;
+    _downloadingModelId = spec.id;
+    _downloadingFileName = spec.primaryFile.fileName;
     _error = null;
     _notice = null;
     _downloadReceived = 0;
-    _downloadTotal = kMobileModelBytes;
+    _downloadTotal = spec.totalBytes;
     _notify();
-    IOSink? sink;
+    var base = 0;
+    try {
+      for (var index = 0; index < spec.files.length; index++) {
+        final fileSpec = spec.files[index];
+        final target = _catalogFile(spec, index);
+        _downloadingFileName = fileSpec.fileName;
+        _downloadReceived = base;
+        _notify();
+        await _downloadFileResumable(fileSpec, target, base);
+        base += fileSpec.bytes;
+        _downloadReceived = base;
+        _notify();
+      }
+      _downloading = false;
+      _downloadingModelId = null;
+      _downloadingFileName = null;
+      _notice = '下载完成，正在加载 ${spec.name}…';
+      _notify();
+      await loadModelById(spec.id);
+    } on TimeoutException {
+      _error = '模型下载超时，已保留断点；检查网络后再次点击下载可继续。';
+    } on SocketException {
+      _error = '无法连接模型下载服务器，已保留断点；检查网络后重试可继续。';
+    } on HttpException catch (error) {
+      _error = error.message;
+    } catch (error) {
+      _error = '模型下载失败：${_friendlyError(error)}';
+    } finally {
+      _downloading = false;
+      _downloadingModelId = null;
+      _downloadingFileName = null;
+      _notify();
+    }
+  }
+
+  Future<void> _downloadFileResumable(
+    ModelFileSpec spec,
+    File target,
+    int base,
+  ) async {
+    if (target.existsSync()) {
+      if (await target.length() == spec.bytes &&
+          await _sha256OfFile(target.path) == spec.sha256) {
+        return;
+      }
+      await target.delete();
+    }
+    final part = File('${target.path}.part');
+    var have = part.existsSync() ? await part.length() : 0;
+    if (have > spec.bytes) {
+      await part.delete();
+      have = 0;
+    }
+    if (have == spec.bytes) {
+      if (await _sha256OfFile(part.path) == spec.sha256) {
+        await part.rename(target.path);
+        return;
+      }
+      await part.delete();
+      have = 0;
+    }
+    _downloadReceived = base + have;
+    _notify();
+
     final client = _httpClientFactory();
     _downloadClient = client;
+    IOSink? sink;
     try {
-      final request = http.Request('GET', Uri.parse(kMobileModelUrl));
+      final request = http.Request('GET', Uri.parse(spec.url));
       request.headers['User-Agent'] =
-          'Mozilla/5.0 (Linux; Android 15) FeiyangPet/1.0';
+          'Mozilla/5.0 (Linux; Android 15) FeiyangPet/1.1';
       request.headers['Accept'] = '*/*';
+      if (have > 0) request.headers['Range'] = 'bytes=$have-';
       final response = await client
           .send(request)
           .timeout(const Duration(seconds: 30));
-      if (response.statusCode != HttpStatus.ok) {
+      if (response.statusCode == HttpStatus.partialContent && have > 0) {
+        final contentRange = response.headers['content-range'] ?? '';
+        if (!contentRange.startsWith('bytes $have-')) {
+          await response.stream.drain<void>();
+          throw HttpException('模型服务器返回的断点范围不正确（$contentRange），请重新下载。');
+        }
+        sink = part.openWrite(mode: FileMode.append);
+      } else if (response.statusCode == HttpStatus.ok) {
+        if (part.existsSync()) await part.delete();
+        have = 0;
+        _downloadReceived = base;
+        _notify();
+        sink = part.openWrite();
+      } else {
+        await response.stream.drain<void>();
         throw HttpException('模型下载失败（HTTP ${response.statusCode}）');
       }
-      if (response.contentLength != null && response.contentLength! > 0) {
-        _downloadTotal = response.contentLength!;
-      }
-      if (part.existsSync()) await part.delete();
-      sink = part.openWrite();
-      var lastNotifyBytes = 0;
+      var lastNotify = _downloadReceived;
       await for (final chunk in response.stream.timeout(
-        const Duration(seconds: 45),
+        const Duration(seconds: 60),
       )) {
         sink.add(chunk);
         _downloadReceived += chunk.length;
-        if (_downloadReceived - lastNotifyBytes >= 256 * 1024 ||
-            _downloadReceived >= _downloadTotal) {
-          lastNotifyBytes = _downloadReceived;
+        if (_downloadReceived - lastNotify >= _downloadChunkNotify ||
+            _downloadReceived >= base + spec.bytes) {
+          lastNotify = _downloadReceived;
           _notify();
         }
       }
       await sink.flush();
       await sink.close();
       sink = null;
-      if (_downloadReceived < 1024 * 1024) {
-        throw const HttpException('下载的模型文件不完整，请重试。');
+      final downloadedBytes = await part.length();
+      if (downloadedBytes != spec.bytes) {
+        throw HttpException(
+          '模型文件不完整（${formatBytes(downloadedBytes)} / '
+          '${formatBytes(spec.bytes)}），已保留进度；再次下载会继续。',
+        );
+      }
+      final digest = await _sha256OfFile(part.path);
+      if (digest != spec.sha256) {
+        await part.delete();
+        throw HttpException('模型文件 SHA-256 校验失败，已删除不完整文件，请重新下载。');
       }
       if (target.existsSync()) await target.delete();
       await part.rename(target.path);
-      _modelPath = target.path;
-      await _prefs?.setString(_prefsModelPath, target.path);
-    } on TimeoutException {
-      _error = '下载超时，请检查网络后重试。';
-    } on SocketException {
-      _error = '无法连接模型下载服务器，请检查网络后重试。';
-    } on HttpException catch (e) {
-      _error = e.message;
-    } catch (e) {
-      _error = '模型下载失败：${_friendlyError(e)}';
     } finally {
       try {
         await sink?.flush();
         await sink?.close();
       } catch (_) {}
-      _downloadClient = null;
+      if (identical(_downloadClient, client)) _downloadClient = null;
       client.close();
-      _downloading = false;
-      _notify();
-    }
-    if (_error == null && target.existsSync()) {
-      await loadModelFromPath(target.path);
-    } else {
-      try {
-        if (part.existsSync()) await part.delete();
-      } catch (_) {}
     }
   }
 
-  /// 把用户通过系统文件选择器挑出的 GGUF 复制到应用私有目录，随后加载。
+  static Future<String> _sha256OfFile(String path) async {
+    final digest = await crypto.sha256.bind(File(path).openRead()).first;
+    return digest.toString();
+  }
+
+  /// 把用户通过系统文件选择器挑出的 GGUF 复制到应用私有目录，随后作为自定义模型加载。
   Future<void> importModelFromPath(String sourcePath) async {
     if (busy || _generating) return;
     final dir = _modelsDir;
@@ -277,8 +492,6 @@ class ChatController extends ChangeNotifier {
           await sink.close();
         }
       }
-      _modelPath = target.path;
-      await _prefs?.setString(_prefsModelPath, target.path);
     } catch (e) {
       _error = '导入本地模型失败：${_friendlyError(e)}';
       try {
@@ -294,25 +507,86 @@ class ChatController extends ChangeNotifier {
     }
   }
 
+  /// 加载已下载的目录档位（Gemma 3 1B 或 Gemma 4 E2B 多模态）。
+  Future<void> loadModelById(String id) async {
+    if (busy || _generating) return;
+    final spec = _specById(id);
+    if (spec == null || !_catalogSpecReady(spec)) {
+      _error = '模型尚未下载完整，请先下载 ${spec?.name ?? '模型'}。';
+      _notify();
+      return;
+    }
+    await _loadModelFiles(
+      modelId: spec.id,
+      primaryPath: _catalogFile(spec, 0).path,
+      projectorPath: spec.projectorFile == null
+          ? null
+          : _catalogFile(spec, 1).path,
+      contextSize: spec.contextSize,
+      multimodal: spec.multimodal,
+    );
+  }
+
+  /// 兼容旧入口：按文件路径加载；目录内已知模型自动识别为对应档位，其他作为自定义纯文本模型。
   Future<void> loadModelFromPath(String path) async {
+    if (busy || _generating) return;
+    final spec = _specForFileName(p.basename(path));
+    final dir = _modelsDir;
+    if (spec != null &&
+        dir != null &&
+        File(path).absolute.path ==
+            File(p.join(dir.path, spec.primaryFile.fileName)).absolute.path) {
+      await loadModelById(spec.id);
+      return;
+    }
+    await _loadModelFiles(
+      modelId: kCustomModelId,
+      primaryPath: path,
+      projectorPath: null,
+      contextSize: 2048,
+      multimodal: false,
+    );
+  }
+
+  Future<void> _loadModelFiles({
+    required String modelId,
+    required String primaryPath,
+    required String? projectorPath,
+    required int contextSize,
+    required bool multimodal,
+  }) async {
     if (_loadingModel || _generating || _downloading || _importing) return;
-    final file = File(path);
+    final file = File(primaryPath);
     if (!file.existsSync()) {
-      _error = '找不到模型文件：${p.basename(path)}';
+      _error = '找不到模型文件：${p.basename(primaryPath)}';
+      _notify();
+      return;
+    }
+    if (multimodal &&
+        (projectorPath == null || !File(projectorPath).existsSync())) {
+      _error = '缺少多模态投影器（mmproj）文件，请重新下载 Gemma 4 E2B 多模态模型。';
       _notify();
       return;
     }
     _loadingModel = true;
     _error = null;
-    _notice = '正在加载本地模型，请稍候…';
+    _notice = multimodal
+        ? '正在加载 Gemma 4 E2B 多模态模型与视觉投影器，首次可能需要更久…'
+        : '正在加载本地模型，请稍候…';
     _notify();
     LlamaEngine? next;
     try {
-      final threads = math.min(4, math.max(2, Platform.numberOfProcessors));
+      final maxThreads = Platform.numberOfProcessors;
+      final threads = multimodal
+          ? math.min(6, math.max(4, maxThreads ~/ 2))
+          : math.min(4, math.max(2, maxThreads));
       next = await LlamaEngine.load(
-        LlamaModel(ModelSource.path(path)),
+        LlamaModel(
+          ModelSource.path(primaryPath),
+          projector: multimodal ? ModelSource.path(projectorPath!) : null,
+        ),
         params: ModelParams(
-          contextSize: 2048,
+          contextSize: contextSize,
           device: ComputeDevice.cpu,
           gpuLayers: 0,
           numberOfThreads: threads,
@@ -322,10 +596,18 @@ class ChatController extends ChangeNotifier {
       final old = _engine;
       _engine = next;
       next = null;
-      _loadedModelPath = path;
-      _modelPath = path;
+      _loadedModelPath = primaryPath;
+      _modelId = modelId;
+      _modelPath = modelId == kCustomModelId ? primaryPath : null;
+      _mmprojPath = multimodal ? projectorPath : null;
+      _engineSupportsVision = multimodal;
       _messages.clear();
-      await _prefs?.setString(_prefsModelPath, path);
+      _pendingImageBytes = null;
+      _pendingImageName = null;
+      _pendingImageWidth = null;
+      _pendingImageHeight = null;
+      await _prefs?.setString(_prefsModelId, modelId);
+      await _prefs?.setString(_prefsModelPath, primaryPath);
       _notice = null;
       if (old != null) {
         try {
@@ -346,18 +628,16 @@ class ChatController extends ChangeNotifier {
   }
 
   Future<void> reloadModel() async {
+    if (busy || _generating) return;
+    final spec = _selectedCatalogSpec;
+    if (spec != null) {
+      if (_engine != null) await unloadModel();
+      await loadModelById(spec.id);
+      return;
+    }
     final path = _modelPath;
     if (path == null) return;
-    if (_engine != null) {
-      if (_generating) await stopGenerating();
-      final old = _engine;
-      _engine = null;
-      _loadedModelPath = null;
-      try {
-        await old?.dispose();
-      } catch (_) {}
-      _notify();
-    }
+    if (_engine != null) await unloadModel();
     await loadModelFromPath(path);
   }
 
@@ -366,6 +646,10 @@ class ChatController extends ChangeNotifier {
     final old = _engine;
     _engine = null;
     _loadedModelPath = null;
+    _mmprojPath = null;
+    _engineSupportsVision = false;
+    _pendingImageBytes = null;
+    _pendingImageName = null;
     _notice = null;
     _notify();
     try {
@@ -373,18 +657,93 @@ class ChatController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// 删除某个目录档位的已下载文件（含 .part），释放空间；使用时再重新下载。
+  Future<void> deleteModelFiles(String modelId) async {
+    if (busy || _generating) return;
+    final spec = _specById(modelId);
+    final dir = _modelsDir;
+    if (spec == null || dir == null) return;
+    final active = _modelId == modelId;
+    if (active && _engine != null) {
+      final old = _engine;
+      _engine = null;
+      _loadedModelPath = null;
+      _mmprojPath = null;
+      _engineSupportsVision = false;
+      _pendingImageBytes = null;
+      _pendingImageName = null;
+      try {
+        await old?.dispose();
+      } catch (_) {}
+    }
+    for (final fileSpec in spec.files) {
+      final file = File(p.join(dir.path, fileSpec.fileName));
+      final part = File('${file.path}.part');
+      try {
+        if (file.existsSync()) await file.delete();
+        if (part.existsSync()) await part.delete();
+      } catch (_) {}
+    }
+    if (active) {
+      _modelPath = null;
+      _notice = '已删除 ${spec.name} 的模型文件，可随时重新下载。';
+    }
+    _notify();
+  }
+
+  LlamaChatMessage _toPromptMessage(ChatMessage message) {
+    final role = message.fromUser
+        ? LlamaChatRole.user
+        : LlamaChatRole.assistant;
+    if (message.fromUser && message.imageBytes != null) {
+      return LlamaChatMessage.withContent(
+        role: role,
+        content: [
+          LlamaImageContent(bytes: message.imageBytes),
+          LlamaTextContent(message.text),
+        ],
+      );
+    }
+    return LlamaChatMessage.fromText(role: role, text: message.text);
+  }
+
   Future<void> sendMessage(String rawText) async {
     final text = rawText.trim();
     final engine = _engine;
-    if (text.isEmpty || _generating || _loadingModel) return;
+    final imageBytes = _pendingImageBytes;
+    final imageName = _pendingImageName;
+    final hasImage = imageBytes != null;
+    if ((text.isEmpty && !hasImage) || _generating || _loadingModel || busy) {
+      return;
+    }
     if (engine == null) {
       _error = '请先下载并加载一个本地模型。';
       _notify();
       return;
     }
+    if (hasImage && !_engineSupportsVision) {
+      _error = '当前模型只支持文字输入。请在「本地模型管理」切换到 Gemma 4 E2B 多模态后再发图片。';
+      _notify();
+      return;
+    }
     _error = null;
     _notice = null;
-    _messages.add(ChatMessage(id: _nextId++, fromUser: true, text: text));
+    final userText = text.isEmpty && hasImage ? '请看这张图片。' : text;
+    _messages.add(
+      ChatMessage(
+        id: _nextId++,
+        fromUser: true,
+        text: userText,
+        imageBytes: imageBytes,
+        imageName: imageName,
+      ),
+    );
+    if (hasImage) {
+      _pendingImageBytes = null;
+      _pendingImageName = null;
+      _pendingImageWidth = null;
+      _pendingImageHeight = null;
+    }
     _generating = true;
     final token = ++_generationToken;
     final done = Completer<void>();
@@ -398,18 +757,17 @@ class ChatController extends ChangeNotifier {
 
     final recent = _messages
         .take(_messages.length - 1)
-        .where((m) => m.text.trim().isNotEmpty)
+        .where((m) => m.text.trim().isNotEmpty || m.imageBytes != null)
         .toList();
-    final startIndex = math.max(0, recent.length - _maxContextMessages);
+    final historyLimit = _engineSupportsVision
+        ? _maxVisionContextMessages
+        : _maxContextMessages;
+    final startIndex = math.max(0, recent.length - historyLimit);
     final history = recent.sublist(startIndex);
     final promptMessages = <LlamaChatMessage>[
       LlamaChatMessage.fromText(role: LlamaChatRole.system, text: systemPrompt),
-      for (final m in history)
-        LlamaChatMessage.fromText(
-          role: m.fromUser ? LlamaChatRole.user : LlamaChatRole.assistant,
-          text: m.text,
-        ),
-      LlamaChatMessage.fromText(role: LlamaChatRole.user, text: text),
+      for (final m in history) _toPromptMessage(m),
+      _toPromptMessage(_messages.last),
     ];
 
     try {

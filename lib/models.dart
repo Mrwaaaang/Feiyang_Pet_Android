@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 /// 十二节课的起止时间（与桌面版/川大江安常用节次一致，可在课表页查看）。
 const List<String> kSectionStarts = [
@@ -158,6 +159,8 @@ class ChatMessage {
     required this.text,
     this.meta,
     this.streaming = false,
+    this.imageBytes,
+    this.imageName,
   });
 
   final int id;
@@ -166,14 +169,25 @@ class ChatMessage {
   final String? meta;
   final bool streaming;
 
-  ChatMessage copyWith({String? text, String? meta, bool? streaming}) =>
-      ChatMessage(
-        id: id,
-        fromUser: fromUser,
-        text: text ?? this.text,
-        meta: meta ?? this.meta,
-        streaming: streaming ?? this.streaming,
-      );
+  /// 用户消息附带的图片（已缩放为 JPEG）；助手消息为 null。
+  final Uint8List? imageBytes;
+  final String? imageName;
+
+  ChatMessage copyWith({
+    String? text,
+    String? meta,
+    bool? streaming,
+    Uint8List? imageBytes,
+    String? imageName,
+  }) => ChatMessage(
+    id: id,
+    fromUser: fromUser,
+    text: text ?? this.text,
+    meta: meta ?? this.meta,
+    streaming: streaming ?? this.streaming,
+    imageBytes: imageBytes ?? this.imageBytes,
+    imageName: imageName ?? this.imageName,
+  );
 }
 
 enum FocusPhase { idle, focus, breakTime }

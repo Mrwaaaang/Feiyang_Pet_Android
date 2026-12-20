@@ -19,10 +19,10 @@ class ProfilePage extends StatelessWidget {
       listenable: chat,
       builder: (context, _) {
         final modelStatus = chat.isModelLoaded
-            ? '已加载 · ${chat.modelFileName}'
+            ? '${chat.supportsImages ? '多模态已加载' : '已加载'} · ${chat.modelFileName}'
             : chat.hasModelFile
-            ? '已下载 · 点击加载 ${chat.modelFileName}'
-            : '未下载 · 推荐 Gemma 3 1B（769 MB）';
+            ? '已下载 · 点击加载 ${chat.displayModelName}'
+            : '未下载 · 轻量 1B 或 Gemma 4 E2B 多模态';
         return FyPageBody(
           title: '我的',
           subtitle: 'PROFILE · SETTINGS',
@@ -79,7 +79,7 @@ class ProfilePage extends StatelessWidget {
                         ),
                         const SizedBox(height: 9),
                         Text(
-                          '把桌面上的那只飞扬娘装进口袋：离线聊天、专注陪伴和不会丢的课表。',
+                          '把桌面上的那只飞扬娘装进口袋：离线聊天/看图、专注陪伴和不会丢的课表。',
                           style: FyType.body(
                             12.5,
                             color: FyColors.gray,
