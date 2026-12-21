@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 仅天气查询时申请大致位置，用来直接查询当地天气；拒绝不影响聊天。 -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- 应用内更新把校验过的 APK 交给系统安装器；用户仍需在系统弹窗中确认。 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- open_filex 默认声明了媒体读取权限；安装更新只需打开自己下载的 APK，移除这些无关权限。 -->

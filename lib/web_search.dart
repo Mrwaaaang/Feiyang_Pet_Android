@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import 'location_service.dart';
+
 /// 与桌面聊天插件同一套通用搜索配置模型；可配置提供方、触发策略与抓取数量。
 class WebSearchConfig {
   const WebSearchConfig({
@@ -304,6 +306,7 @@ Future<WebSearchOutcome?> _weatherLookup(
   http.Client client,
   Map<String, String> headers,
   Duration timeout,
+  DeviceLocationProvider? locationProvider,
 ) async {
   final m = _weatherWords.firstMatch(query);
   if (m == null) return null;
@@ -313,38 +316,63 @@ Future<WebSearchOutcome?> _weatherLookup(
   var city = query.substring(0, m.start).replaceAll(_weatherModifiers, '').trim();
   city = city.replaceAll(RegExp(r'^[，,。.？?！!：:；; ]+|[，,。.？?！!：:；; ]+$'), '');
   if (city.isEmpty || city.length > 12) city = '';
-  if (city.isEmpty) city = cfg.defaultCity.trim();
+  DevicePosition? position;
   if (city.isEmpty) {
-    return const WebSearchOutcome(
-      searched: false,
-      reason: 'need_city',
-      provider: 'open-meteo',
-      directAnswer: '想查天气需要先知道城市。请告诉我你在哪个城市，比如「成都今天天气怎么样」；也可以在搜索设置里填写默认城市。',
-    );
-  }
-  try {
-    final geoUri = Uri.https('geocoding-api.open-meteo.com', '/v1/search', {
-      'name': city,
-      'count': '1',
-      'language': 'zh',
-      'format': 'json',
-    });
-    final geoResp = await client.get(geoUri, headers: headers).timeout(timeout);
-    if (geoResp.statusCode != 200) throw _SearchFailure('地理编码 HTTP ${geoResp.statusCode}');
-    final geo = jsonDecode(utf8.decode(geoResp.bodyBytes, allowMalformed: true));
-    final places = geo is Map ? geo['results'] : null;
-    if (places is! List || places.isEmpty || places.first is! Map) {
-      return WebSearchOutcome(
+    // 没写城市时请求一次设备大致位置（首次会弹出系统定位权限），拿到后用坐标直接查天气。
+    if (locationProvider != null) {
+      try {
+        position = await locationProvider();
+      } catch (_) {
+        position = null;
+      }
+    }
+    if (position == null) city = cfg.defaultCity.trim();
+    if (position == null && city.isEmpty) {
+      return const WebSearchOutcome(
         searched: false,
-        reason: 'weather_error',
+        reason: 'need_city',
         provider: 'open-meteo',
-        directAnswer: '没有找到城市「$city」的天气数据，请核对城市名后再试（例如：成都今天天气怎么样）。',
+        directAnswer: '没有获取到位置。请允许定位权限后重试，或直接告诉我城市（比如「成都今天天气怎么样」）；也可以在搜索设置里填写默认城市。',
       );
     }
-    final place = Map<String, dynamic>.from(places.first as Map);
-    final lat = place['latitude'];
-    final lon = place['longitude'];
-    if (lat is! num || lon is! num) throw _SearchFailure('城市坐标无效');
+  }
+  try {
+    late Map<String, dynamic> place;
+    late num lat;
+    late num lon;
+    if (position != null) {
+      var label = position.city?.trim() ?? '';
+      if (label.length >= 3 && label.endsWith('市')) label = label.substring(0, label.length - 1);
+      if (label.isEmpty) label = '当前位置';
+      place = {'name': label, 'admin1': '', 'latitude': position.latitude, 'longitude': position.longitude};
+      lat = position.latitude;
+      lon = position.longitude;
+    } else {
+      final geoUri = Uri.https('geocoding-api.open-meteo.com', '/v1/search', {
+        'name': city,
+        'count': '1',
+        'language': 'zh',
+        'format': 'json',
+      });
+      final geoResp = await client.get(geoUri, headers: headers).timeout(timeout);
+      if (geoResp.statusCode != 200) throw _SearchFailure('地理编码 HTTP ${geoResp.statusCode}');
+      final geo = jsonDecode(utf8.decode(geoResp.bodyBytes, allowMalformed: true));
+      final places = geo is Map ? geo['results'] : null;
+      if (places is! List || places.isEmpty || places.first is! Map) {
+        return WebSearchOutcome(
+          searched: false,
+          reason: 'weather_error',
+          provider: 'open-meteo',
+          directAnswer: '没有找到城市「$city」的天气数据，请核对城市名后再试（例如：成都今天天气怎么样）。',
+        );
+      }
+      place = Map<String, dynamic>.from(places.first as Map);
+      final glat = place['latitude'];
+      final glon = place['longitude'];
+      if (glat is! num || glon is! num) throw _SearchFailure('城市坐标无效');
+      lat = glat;
+      lon = glon;
+    }
     final fcUri = Uri.https('api.open-meteo.com', '/v1/forecast', {
       'latitude': '$lat',
       'longitude': '$lon',
@@ -412,10 +440,13 @@ class GenericWebSearch implements ChatWebSearch {
   GenericWebSearch({
     required this.config,
     http.Client Function()? clientFactory,
-  }) : _clientFactory = clientFactory ?? http.Client.new;
+    DeviceLocationProvider? locationProvider,
+  }) : _clientFactory = clientFactory ?? http.Client.new,
+       _locationProvider = locationProvider ?? getDeviceLocation;
 
   final WebSearchConfig config;
   final http.Client Function() _clientFactory;
+  final DeviceLocationProvider _locationProvider;
   static const _ua =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -434,7 +465,7 @@ class GenericWebSearch implements ChatWebSearch {
     if (provider.isEmpty) return const WebSearchOutcome(reason: 'disabled');
     final client = _clientFactory();
     try {
-      final weather = await _weatherLookup(query, config, client, _headers, config.timeout);
+      final weather = await _weatherLookup(query, config, client, _headers, config.timeout, _locationProvider);
       if (weather != null) return weather;
       var results = await _search(provider, query, client).timeout(config.timeout);
       if (results.isEmpty) throw _SearchFailure('$provider 未返回可解析结果');

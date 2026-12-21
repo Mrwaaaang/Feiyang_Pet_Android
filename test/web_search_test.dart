@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:feiyang_pet_android/controllers/chat_controller.dart';
+import 'package:feiyang_pet_android/location_service.dart';
 import 'package:feiyang_pet_android/web_search.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -175,6 +176,55 @@ void main() {
     final withDefault = await GenericWebSearch(config: const WebSearchConfig(defaultCity: '成都'), clientFactory: () => mock).searchForMessage('今天天气怎么样');
     expect(withDefault.searched, isTrue);
     expect(withDefault.directAnswer, contains('成都'));
+  });
+
+  test('天气没写城市时先请求设备位置，用经纬度直接查 Open-Meteo 实况', () async {
+    var asked = 0;
+    final hosts = <String>[];
+    final mock = MockClient((req) async {
+      hosts.add(req.url.host);
+      if (req.url.host == 'api.open-meteo.com') {
+        expect(req.url.queryParameters['latitude'], '30.57');
+        expect(req.url.queryParameters['longitude'], '104.07');
+        return http.Response(
+          jsonEncode({
+            'timezone': 'Asia/Shanghai',
+            'current': {'time': '2026-12-22T01:30', 'temperature_2m': 3.4, 'apparent_temperature': 0.6, 'relative_humidity_2m': 82, 'weather_code': 1, 'wind_speed_10m': 5.2},
+            'daily': {'weather_code': [3, 3, 3], 'temperature_2m_max': [8.6, 10.0, 9.0], 'temperature_2m_min': [1.0, 2.0, 1.5], 'precipitation_probability_max': [0, 10, 10]},
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response('unexpected', 500);
+    });
+    final search = GenericWebSearch(
+      config: const WebSearchConfig(),
+      clientFactory: () => mock,
+      locationProvider: () async {
+        asked++;
+        return const DevicePosition(latitude: 30.57, longitude: 104.07, city: '成都市');
+      },
+    );
+    final out = await search.searchForMessage('今天天气怎么样');
+    expect(asked, 1);
+    expect(out.searched, isTrue);
+    expect(out.provider, 'open-meteo');
+    expect(out.directAnswer, contains('成都'));
+    expect(out.directAnswer, contains('3.4°C'));
+    expect(out.directAnswer, contains('今天：1~9°C'));
+    expect(hosts, ['api.open-meteo.com']);
+
+    // 位置权限被拒绝（provider 返回 null）且无默认城市时，才询问城市。
+    final denied = GenericWebSearch(
+      config: const WebSearchConfig(),
+      clientFactory: () => mock,
+      locationProvider: () async => null,
+    );
+    final noCity = await denied.searchForMessage('今天天气怎么样');
+    expect(noCity.searched, isFalse);
+    expect(noCity.reason, 'need_city');
+    expect(noCity.directAnswer, contains('定位权限'));
   });
 
   test('ChatController 保存通用搜索设置到本机', () async {
