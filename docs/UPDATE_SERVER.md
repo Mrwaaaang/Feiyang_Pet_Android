@@ -99,6 +99,23 @@ Android 客户端校验：
 
    `health.updateAndroid` 应为 `{version, build}`；用 `curl -r 0-15` 确认 APK 支持 Range/HTTP 206；完整下载后核对大小与 SHA-256。
 
+
+## 发布写入注意：清单变短必须截断/原子替换（v1.3.1 事故经验）
+
+- 2026-12-21 发布 v1.3.1（2209 bytes）时，发布端直接 `Copy-Item` 覆盖共享盘上较长的 v1.3.0 清单（2709 bytes）后，`Z:\FeiyangUpdateServer\data\update\android\stable.json` 残留了 501 bytes 旧尾部。DESKTOP-MFTL3N0 首次运行部署脚本在第 21 行 `ConvertFrom-Json` 报 `Invalid JSON primitive`（退出码 1，未改目标机）；对端确认前 2209 bytes 为完整签名对象后截断修复（修复后清单 2209 bytes，SHA-256 `dafeb817203bbf8bfa92294a874d6947763787aaae489bad844431d382d2a8a5`），原样重跑部署脚本成功，health 为 1.3.1/5。损坏备份在目标机 `mesh-receive-task\android-131-deploy\stable.json.android-1.3.1.CORRUPT-original.bak`。
+- **以后发布请改用同目录临时文件 + 原子替换**，不要直接覆盖共享盘旧清单：
+  ```powershell
+  # tool/stage_android_release.ps1（仓库内）或 work/server-bundle/stage-android-release.ps1
+  powershell -NoProfile -ExecutionPolicy Bypass -File tool\stage_android_release.ps1 `
+    -ApkPath dist\FeiyangPet-Android-v1.3.1.apk `
+    -ManifestPath dist\android-stable.json `
+    -ServerRoot Z:\FeiyangUpdateServer `
+    -LocalMirror work\server-bundle
+  ```
+  脚本会先验证清单是单个规范 JSON 对象、payload platform 与 APK 大小/SHA-256；把 APK/清单写到同目录 GUID 临时文件，`Move-Item -Force` 原子替换，并在 SMB 不截断时回退 `SetLength(0)` + 写入；最后回读长度/SHA-256 并核对目标签名。已用 Windows PowerShell 5.1 自测：把含 2709-byte v1.3.0 的目录替换为 v1.3.1 后，目标精确为 2209 bytes、SHA-256 一致。
+- 部署端 `finish-deploy-android-v110.ps1` 会在写目标前 `Remove-Item` 旧清单再 `WriteAllBytes` 并校验签名；若共享盘源清单已是坏 JSON，它会在读取阶段拒绝，不会覆盖目标机。
+- 当前生产状态：`health.updateAndroid = 1.3.1/5`，`update = 0.5.4/9`，公网 Android 清单 2209 bytes / 1.3.1 / build 5 / 6 条说明（v1.3.1 修复后回读确认）。
+
 ## 本次部署记录
 
 - 服务器 exe 由 `server_source/update_server.py` 用 PyInstaller 6.22.3 打成单文件 `FeiyangUpdateServer.exe`（v1.0.1，支持 Android 路由与 `health.updateAndroid`）。

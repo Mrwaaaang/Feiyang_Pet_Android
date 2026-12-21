@@ -172,6 +172,7 @@ flutter build apk --release --target-platform android-arm64,android-x64
 ## 发布 Android 更新与模型
 
 - 用仓库 [tool/publish_android_manifest.py](tool/publish_android_manifest.py) 以桌面同款 Ed25519 私钥签名 Android 清单（私钥不提交、不进 APK）；清单路径 `/api/update/android/stable.json`。
+- 把清单/APK 写入共享盘时用 [tool/stage_android_release.ps1](tool/stage_android_release.ps1)：同目录临时文件 + 原子替换 + 回读 SHA-256/签名，避免新清单更短时旧尾部残留导致 `Invalid JSON primitive`（事故记录见 [docs/UPDATE_SERVER.md](docs/UPDATE_SERVER.md)）。
 - 大模型文件放到更新服务器 `model_dir` 的 `mobile/` 下（公网 `/models/mobile/<文件名>`）；`ModelFileSpec` 中已写入大小与 SHA-256，客户端会校验并支持 Range 续传。
 - 本次模型文件从 ModelScope 官方 `ggml-org/gemma-4-E2B-it-GGUF` 镜像分段下载并校验官方 SHA-256 后复制到共享模型目录；公网已确认 `206 Partial Content` 与大小一致。
 
