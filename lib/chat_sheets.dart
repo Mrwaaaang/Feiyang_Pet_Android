@@ -498,6 +498,7 @@ Future<void> showWebSearchSheet(BuildContext context, ChatController chat) {
   final searx = TextEditingController(text: chat.webSearchSearxngUrl);
   final tavily = TextEditingController(text: chat.webSearchTavilyKey);
   final brave = TextEditingController(text: chat.webSearchBraveKey);
+  final city = TextEditingController(text: chat.webSearchDefaultCity);
   const providers = <(String, String)>[
     ('auto', '自动选择（按已配置的 Key/URL）'),
     ('bing', 'Bing（免密钥，默认）'),
@@ -574,6 +575,15 @@ Future<void> showWebSearchSheet(BuildContext context, ChatController chat) {
                 ),
                 const SizedBox(height: 10),
                 TextField(
+                  controller: city,
+                  style: FyType.body(14, color: FyColors.ink),
+                  decoration: const InputDecoration(
+                    labelText: '默认城市（天气查询用，可选）',
+                    hintText: '例如：成都；不填则天气查询会先问城市',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
                   controller: searx,
                   style: FyType.body(14, color: FyColors.ink),
                   decoration: const InputDecoration(
@@ -624,6 +634,7 @@ Future<void> showWebSearchSheet(BuildContext context, ChatController chat) {
                             searxngUrl: searx.text,
                             tavilyApiKey: tavily.text,
                             braveApiKey: brave.text,
+                            defaultCity: city.text,
                           );
                           if (context.mounted) Navigator.of(context).pop();
                         },
@@ -641,5 +652,6 @@ Future<void> showWebSearchSheet(BuildContext context, ChatController chat) {
     searx.dispose();
     tavily.dispose();
     brave.dispose();
+    city.dispose();
   });
 }

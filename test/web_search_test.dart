@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:feiyang_pet_android/controllers/chat_controller.dart';
 import 'package:feiyang_pet_android/web_search.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -122,9 +124,57 @@ void main() {
       config: const WebSearchConfig(fetchPages: 0),
       clientFactory: () => MockClient((_) async => http.Response('oops', 503)),
     );
-    final out = await search.searchForMessage('今天天气怎么样？');
+    final out = await search.searchForMessage('今天有什么新闻？');
     expect(out.searched, isFalse);
     expect(out.error, contains('Bing HTTP 503'));
+  });
+
+  test('天气查询走 Open-Meteo 结构化实时数据直接回答；无城市时要求澄清', () async {
+    final calls = <String>[];
+    final mock = MockClient((req) async {
+      calls.add(req.url.host);
+      if (req.url.host == 'geocoding-api.open-meteo.com') {
+        return http.Response(
+          jsonEncode({'results': [{'name': '成都', 'admin1': '四川', 'latitude': 30.66667, 'longitude': 104.06667}]}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (req.url.host == 'api.open-meteo.com') {
+        return http.Response(
+          jsonEncode({
+            'timezone': 'Asia/Shanghai',
+            'current': {'time': '2026-12-22T01:30', 'temperature_2m': 3.4, 'apparent_temperature': 0.6, 'relative_humidity_2m': 82, 'weather_code': 1, 'wind_speed_10m': 5.2},
+            'daily': {'weather_code': [3, 61, 3], 'temperature_2m_max': [8.6, 10.0, 9.0], 'temperature_2m_min': [1.0, 2.0, 1.5], 'precipitation_probability_max': [0, 30, 10]},
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response('unexpected', 500);
+    });
+    final search = GenericWebSearch(config: const WebSearchConfig(), clientFactory: () => mock);
+    final out = await search.searchForMessage('成都今天天气怎么样');
+    expect(out.searched, isTrue);
+    expect(out.provider, 'open-meteo');
+    expect(out.directAnswer, contains('成都'));
+    expect(out.directAnswer, contains('3.4°C'));
+    expect(out.directAnswer, contains('今天：1~9°C'));
+    expect(out.directAnswer, contains('大致晴朗'));
+    expect(out.sources, contains('Open-Meteo'));
+    expect(out.results.single.url, 'https://open-meteo.com/');
+    final tomorrow = await search.searchForMessage('明天成都会下雨吗？');
+    expect(tomorrow.directAnswer, contains('明天：2~10°C'));
+    expect(tomorrow.directAnswer, contains('小雨'));
+    expect(calls.every((h) => h.contains('open-meteo')), isTrue);
+
+    final noCity = await GenericWebSearch(config: const WebSearchConfig(), clientFactory: () => mock).searchForMessage('今天天气怎么样');
+    expect(noCity.searched, isFalse);
+    expect(noCity.reason, 'need_city');
+    expect(noCity.directAnswer, contains('城市'));
+    final withDefault = await GenericWebSearch(config: const WebSearchConfig(defaultCity: '成都'), clientFactory: () => mock).searchForMessage('今天天气怎么样');
+    expect(withDefault.searched, isTrue);
+    expect(withDefault.directAnswer, contains('成都'));
   });
 
   test('ChatController 保存通用搜索设置到本机', () async {
