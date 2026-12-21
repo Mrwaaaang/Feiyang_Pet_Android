@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
+
+import 'fy/fy.dart';
 
 /// 与桌面版飞扬娘一致的暖橙 + 深色纸面视觉。
 abstract final class FyColors {
@@ -13,6 +14,7 @@ abstract final class FyColors {
   static const ink = Color(0xFFF2F1EC);
   static const ink2 = Color(0xFFE9E6DC);
   static const accent = Color(0xFFFF5340);
+  static const accentInk = Color(0xFFFF5340);
   static const accentWarm = Color(0xFFFF7A5C);
   static const accentSoft = Color(0x24FF5340);
   static const ok = Color(0xFF3ECF8E);
@@ -83,188 +85,5 @@ abstract final class FyType {
   );
 }
 
-ThemeData buildFyTheme() {
-  const scheme = ColorScheme.dark(
-    primary: FyColors.accent,
-    onPrimary: FyColors.onAccent,
-    primaryContainer: FyColors.accentSoft,
-    onPrimaryContainer: FyColors.accentWarm,
-    secondary: FyColors.ok,
-    onSecondary: FyColors.paper,
-    surface: FyColors.panel,
-    onSurface: FyColors.ink,
-    onSurfaceVariant: FyColors.gray,
-    outline: FyColors.rule,
-    outlineVariant: FyColors.rule,
-    error: FyColors.accent,
-    onError: FyColors.onAccent,
-    shadow: Colors.black,
-    scrim: Colors.black,
-  );
-  final base = ThemeData(
-    useMaterial3: true,
-    brightness: Brightness.dark,
-    colorScheme: scheme,
-    scaffoldBackgroundColor: FyColors.paper,
-    splashFactory: InkSparkle.splashFactory,
-    visualDensity: VisualDensity.standard,
-  );
-  return base.copyWith(
-    textTheme: base.textTheme.apply(
-      bodyColor: FyColors.ink2,
-      displayColor: FyColors.ink,
-    ),
-    dividerTheme: const DividerThemeData(color: FyColors.rule, thickness: 1),
-    iconTheme: const IconThemeData(color: FyColors.ink2, size: 22),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: FyColors.paper,
-      foregroundColor: FyColors.ink,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      surfaceTintColor: Colors.transparent,
-      systemOverlayStyle: SystemUiOverlayStyle.light,
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: FyColors.panel,
-      surfaceTintColor: Colors.transparent,
-      indicatorColor: FyColors.accentSoft,
-      elevation: 0,
-      height: 66,
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (states) => TextStyle(
-          fontSize: 11,
-          fontWeight: states.contains(WidgetState.selected)
-              ? FontWeight.w700
-              : FontWeight.w400,
-          color: states.contains(WidgetState.selected)
-              ? FyColors.accentWarm
-              : FyColors.dim,
-        ),
-      ),
-      iconTheme: WidgetStateProperty.resolveWith(
-        (states) => IconThemeData(
-          size: 23,
-          color: states.contains(WidgetState.selected)
-              ? FyColors.accent
-              : FyColors.dim,
-        ),
-      ),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: FyColors.accent,
-        foregroundColor: FyColors.onAccent,
-        disabledBackgroundColor: FyColors.rule,
-        disabledForegroundColor: FyColors.dim,
-        minimumSize: const Size(44, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: const TextStyle(
-          fontFamily: 'FyBody',
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: FyColors.ink,
-        side: const BorderSide(color: FyColors.rule),
-        minimumSize: const Size(44, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: const TextStyle(
-          fontFamily: 'FyBody',
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        foregroundColor: FyColors.accentWarm,
-        textStyle: const TextStyle(
-          fontFamily: 'FyBody',
-          fontSize: 13.5,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: FyColors.panel2,
-      hintStyle: FyType.body(14.5, color: FyColors.dim),
-      labelStyle: FyType.body(14, color: FyColors.gray),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: FyColors.rule),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: FyColors.rule),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: FyColors.accent, width: 1.4),
-      ),
-    ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: FyColors.panel,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      titleTextStyle: FyType.body(
-        18,
-        color: FyColors.ink,
-        weight: FontWeight.w700,
-      ),
-      contentTextStyle: FyType.body(14, color: FyColors.ink2, height: 1.55),
-    ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: FyColors.panel,
-      surfaceTintColor: Colors.transparent,
-      modalBackgroundColor: FyColors.panel,
-      showDragHandle: true,
-      dragHandleColor: FyColors.rule,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-    ),
-    snackBarTheme: SnackBarThemeData(
-      backgroundColor: FyColors.panel3,
-      contentTextStyle: FyType.body(13.5, color: FyColors.ink),
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(
-      color: FyColors.accent,
-      linearTrackColor: FyColors.rule,
-      circularTrackColor: FyColors.rule,
-    ),
-    sliderTheme: const SliderThemeData(
-      activeTrackColor: FyColors.accent,
-      inactiveTrackColor: FyColors.rule,
-      thumbColor: FyColors.accentWarm,
-      overlayColor: FyColors.accentSoft,
-    ),
-    switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? FyColors.onAccent
-            : FyColors.gray,
-      ),
-      trackColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? FyColors.accent
-            : FyColors.rule,
-      ),
-    ),
-    chipTheme: base.chipTheme.copyWith(
-      backgroundColor: FyColors.panel2,
-      selectedColor: FyColors.accentSoft,
-      labelStyle: FyType.body(12.5, color: FyColors.ink2),
-      side: const BorderSide(color: FyColors.rule),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-    ),
-  );
-}
+/// 飞扬工业风主题（fy-ui），深色纸面为随身版的主场景。
+ThemeData buildFyTheme() => FyTheme.dark();

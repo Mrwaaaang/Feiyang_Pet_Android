@@ -116,3 +116,12 @@ Android 客户端校验：
   - 来源 `ggml-org/gemma-4-E2B-it-GGUF`（ModelScope 官方镜像分段下载并校验官方 SHA-256），放在共享模型目录 `Z:\FeiyangModels\mobile\`，无需更新 exe 即可通过 `/models/mobile/...` 访问。
   - 公网 Range 验证：HTTP 206，`bytes 0-15/2841481184` 与 `bytes 0-15/557368096`，前四字节 `GGUF`。
 - 更新服务器 exe 保持 v1.0.1；数据目录 `data/update/android/stable.json` 与 `data/files/update/android/FeiyangPet-Android-v1.2.0.apk` 更新，Windows 数据不动。
+
+### v1.3.0（fy-ui 飞扬工业风界面 + Flutter 动效）
+
+- Android 清单 `version 1.3.0 / build 4`，6 条说明；APK 大小 `106,001,172` 字节，SHA-256
+  `b1bdc1a869166946c0685ba04df4df43a1c1a998b24a264c43960cd7124661f9`；
+  文件 `/files/update/android/FeiyangPet-Android-v1.3.0.apk`。
+- 本版只更新 Android 界面与动效：接入 `gkxqh/fy-ui` / `foc_app/lib/fy/` 的飞扬工业风（40px 方格林、强调红、切角、眉标、等宽数字、机械转场）；模型文件、`/models/mobile/` 路径、DLC、Windows 更新数据均未改动。
+- 继续使用 `finish-deploy-android-v110.ps1` 动态读取清单版本并执行部署；更新服务器 exe 仍为 v1.0.1，Windows `update = 0.5.4/9` 保持不变。
+- 部署后公网 `health.updateAndroid` 已为 `1.3.0/4`；`UpdateController` 真实联调（验签 → 下载 406 次进度事件、约 17 秒 → SHA-256 → 安装器桩）通过。

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
 import 'controllers/schedule_controller.dart';
+import 'fy/fy.dart';
 import 'models.dart';
 import 'schedule/jwxt_schedule_parser.dart';
 import 'schedule/scu_online_schedule_service.dart';
@@ -24,9 +25,8 @@ Future<int?> showScheduleImportSheet(
     useSafeArea: true,
     backgroundColor: FyColors.panel,
     barrierColor: Colors.black.withValues(alpha: 0.7),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
+    shape: const FyCutBorder(topLeft: Fy.cutLarge),
+    clipBehavior: Clip.antiAlias,
     builder: (_) => FractionallySizedBox(
       heightFactor: 0.94,
       child: ScheduleImportSheet(schedule: schedule, service: service),
@@ -277,26 +277,16 @@ class _ScheduleImportSheetState extends State<ScheduleImportSheet> {
     final courses = _parsed;
     if (courses == null || _busy) return;
     if (widget.schedule.courses.isNotEmpty) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('替换当前课表？'),
-          content: Text(
+      final confirmed = await showFyConfirm(
+        context,
+        title: '替换当前课表？',
+        en: 'REPLACE SCHEDULE',
+        body:
             '保存后将用这份课表（$_parsedEntries 条安排）替换本机已有的 '
             '${widget.schedule.courses.length} 条课程。此操作不可撤销。',
-            style: FyType.body(14, color: FyColors.gray, height: 1.5),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('替换'),
-            ),
-          ],
-        ),
+        confirmText: '替换',
+        cancelText: '取消',
+        danger: true,
       );
       if (confirmed != true || !mounted) return;
     }
@@ -329,6 +319,8 @@ class _ScheduleImportSheetState extends State<ScheduleImportSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const FyEyebrow('IMPORT / SCU JWXT', slash: true),
+                      const SizedBox(height: 2),
                       Text(
                         '导入教务课表',
                         style: FyType.body(
@@ -337,80 +329,63 @@ class _ScheduleImportSheetState extends State<ScheduleImportSheet> {
                           weight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'IMPORT · SCU JWXT',
-                        style: FyType.mono(
-                          9.5,
-                          color: FyColors.dim,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
                     ],
                   ),
                 ),
-                IconButton(
+                FyIconAction(
+                  icon: Icons.close_rounded,
                   tooltip: '关闭',
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded),
                 ),
               ],
             ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _ModeButton(
-                    label: '在线教务',
-                    icon: Icons.language_rounded,
-                    selected: _mode == 'online',
-                    onTap: () => _switchMode('online'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ModeButton(
-                    label: 'JSON 粘贴',
-                    icon: Icons.data_object_rounded,
-                    selected: _mode == 'json',
-                    onTap: () => _switchMode('json'),
-                  ),
-                ),
-              ],
+            child: FySegmented(
+              options: const ['在线教务', 'JSON 粘贴'],
+              current: _mode == 'online' ? 0 : 1,
+              onChanged: (index) => _switchMode(index == 0 ? 'online' : 'json'),
             ),
           ),
           const SizedBox(height: 10),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_mode == 'online')
-                    ..._onlineFields(context)
-                  else
-                    ..._jsonFields(context),
-                  if (_error != null) ...[
+              child: FyCome(
+                key: ValueKey(_mode),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_mode == 'online')
+                      ..._onlineFields(context)
+                    else
+                      ..._jsonFields(context),
+                    if (_error != null) ...[
+                      const SizedBox(height: 10),
+                      _Banner(text: _error!, danger: true),
+                    ],
+                    if (_status != null) ...[
+                      const SizedBox(height: 10),
+                      _Banner(text: _status!, danger: false),
+                    ],
+                    if (_parsed != null) ...[
+                      const SizedBox(height: 12),
+                      FyPower(
+                        child: _PreviewCard(
+                          courses: _parsed!,
+                          entries: _parsedEntries,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 10),
-                    _Banner(text: _error!, danger: true),
+                    Text(
+                      '随身版课表按星期显示，会保留课程名、老师、地点、星期与节次；'
+                      '教务教学周/学期信息不参与本机按周显示。导入只保存在本机。',
+                      style: FyType.body(11, color: FyColors.dim, height: 1.55),
+                    ),
                   ],
-                  if (_status != null) ...[
-                    const SizedBox(height: 10),
-                    _Banner(text: _status!, danger: false),
-                  ],
-                  if (_parsed != null) ...[
-                    const SizedBox(height: 12),
-                    _PreviewCard(courses: _parsed!, entries: _parsedEntries),
-                  ],
-                  const SizedBox(height: 10),
-                  Text(
-                    '随身版课表按星期显示，会保留课程名、老师、地点、星期与节次；'
-                    '教务教学周/学期信息不参与本机按周显示。导入只保存在本机。',
-                    style: FyType.body(11, color: FyColors.dim, height: 1.55),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -433,10 +408,10 @@ class _ScheduleImportSheetState extends State<ScheduleImportSheet> {
                         style: FyType.mono(10.5, color: FyColors.gray),
                       ),
                     ),
-                    FilledButton.icon(
+                    FyButton(
+                      '保存导入',
+                      icon: Icons.save_alt_rounded,
                       onPressed: _parsed == null || _busy ? null : _save,
-                      icon: const Icon(Icons.save_alt_rounded, size: 18),
-                      label: const Text('保存导入'),
                     ),
                   ],
                 ),
@@ -450,27 +425,10 @@ class _ScheduleImportSheetState extends State<ScheduleImportSheet> {
 
   List<Widget> _onlineFields(BuildContext context) {
     return [
-      Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: FyColors.panel2,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: FyColors.rule),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.shield_outlined, size: 17, color: FyColors.ok),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '与桌面版相同的川大教务导入：统一认证使用 HTTPS + SM2 加密密码，'
-                '验证码在本机 OCR 识别。密码仅用于本次登录，不保存在手机。',
-                style: FyType.body(11.5, color: FyColors.gray, height: 1.55),
-              ),
-            ),
-          ],
-        ),
+      const FyNotice(
+        '与桌面版相同的川大教务导入：统一认证使用 HTTPS + SM2 加密密码，'
+        '验证码在本机 OCR 识别。密码仅用于本次登录，不保存在手机。',
+        tone: FyTone.ok,
       ),
       const SizedBox(height: 12),
       TextField(
@@ -511,16 +469,12 @@ class _ScheduleImportSheetState extends State<ScheduleImportSheet> {
         ),
       ),
       const SizedBox(height: 11),
-      FilledButton.icon(
+      FyButton(
+        _busy ? '处理中…' : '登录并获取学期',
+        icon: Icons.login_rounded,
+        busy: _busy,
+        expand: true,
         onPressed: _busy ? null : _login,
-        icon: _busy
-            ? const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Icons.login_rounded, size: 18),
-        label: Text(_busy ? '处理中…' : '登录并获取学期'),
       ),
       if (_semesters.isNotEmpty) ...[
         const SizedBox(height: 12),
@@ -557,10 +511,12 @@ class _ScheduleImportSheetState extends State<ScheduleImportSheet> {
                 },
         ),
         const SizedBox(height: 10),
-        OutlinedButton.icon(
+        FyButton(
+          '拉取课表并预览',
+          kind: FyButtonKind.ghost,
+          icon: Icons.download_for_offline_outlined,
+          expand: true,
           onPressed: _busy ? null : _fetchOnline,
-          icon: const Icon(Icons.download_for_offline_outlined, size: 18),
-          label: const Text('拉取课表并预览'),
         ),
       ],
     ];
@@ -598,73 +554,20 @@ class _ScheduleImportSheetState extends State<ScheduleImportSheet> {
         spacing: 9,
         runSpacing: 8,
         children: [
-          OutlinedButton.icon(
+          FyButton(
+            '从剪贴板粘贴',
+            kind: FyButtonKind.ghost,
+            icon: Icons.content_paste_rounded,
             onPressed: _busy ? null : _pasteJson,
-            icon: const Icon(Icons.content_paste_rounded, size: 17),
-            label: const Text('从剪贴板粘贴'),
           ),
-          FilledButton.icon(
+          FyButton(
+            '校验并预览',
+            icon: Icons.fact_check_outlined,
             onPressed: _busy ? null : _previewJson,
-            icon: const Icon(Icons.fact_check_outlined, size: 17),
-            label: const Text('校验并预览'),
           ),
         ],
       ),
     ];
-  }
-}
-
-class _ModeButton extends StatelessWidget {
-  const _ModeButton({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? FyColors.accent : FyColors.panel2,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected ? FyColors.accent : FyColors.rule,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: selected ? FyColors.onAccent : FyColors.gray,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: FyType.body(
-                  13,
-                  color: selected ? FyColors.onAccent : FyColors.ink2,
-                  weight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -676,28 +579,7 @@ class _Banner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: danger
-            ? FyColors.danger.withValues(alpha: 0.1)
-            : FyColors.okSoft,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(
-          color: danger
-              ? FyColors.danger.withValues(alpha: 0.35)
-              : FyColors.ok.withValues(alpha: 0.25),
-        ),
-      ),
-      child: Text(
-        text,
-        style: FyType.body(
-          12,
-          color: danger ? FyColors.danger : FyColors.ok,
-          height: 1.5,
-        ),
-      ),
-    );
+    return FyNotice(text, tone: danger ? FyTone.danger : FyTone.info);
   }
 }
 

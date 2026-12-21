@@ -67,7 +67,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('软件更新'), findsOneWidget);
-    expect(find.text('当前 v1.2.0（build 3）'), findsOneWidget);
+    expect(find.text('当前 v1.3.0（build 4）'), findsOneWidget);
     expect(find.text('与桌面版同地址'), findsOneWidget);
     expect(find.textContaining('feiyangup.misakamikoto.com.cn'), findsWidgets);
     expect(find.text('检查更新'), findsOneWidget);
@@ -113,9 +113,11 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('准备开始'), findsOneWidget);
     await tester.tap(find.text('开始专注'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(focus.running, isTrue);
     expect(find.text('专注中'), findsOneWidget);
     await tester.tap(find.text('暂停一下'));
@@ -133,6 +135,7 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('添加'), findsOneWidget);
     await tester.tap(find.text('二').first);
     await tester.pump();

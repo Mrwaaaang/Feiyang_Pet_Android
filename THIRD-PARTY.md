@@ -18,5 +18,6 @@
 | dart_sm | 川大统一认证密码 SM2 加密（桌面同款） | Apache-2.0 |
 | scu_ocr_lite（固定 git ref） | 统一认证验证码本机纯 Dart OCR | Apache-2.0（https://github.com/The-Brotherhood-of-SCU/scu_ocr_lite_dart） |
 | image | 聊天图片后台 isolate 缩放、EXIF 旋转与 JPEG 编码 | MIT License（Brendan Duncan） |
+| fy-ui / foc_app 的 lib/fy（v1.3.0 起移植适配） | 飞扬工业风视觉系统与 Flutter 动效：FyPalette/FyDesignType/FyTheme、FyButton、FyPanel、FySection、FySlidingSelector、FyIn/FyPower/FyCome/FySettle、FySheet/FyConfirm、FyProgress、FyToast、FyGround 等 | gkxqh/fy-ui（https://github.com/gkxqh/fy-ui）设计 skill 与 gkxqh/foc_app（https://github.com/gkxqh/foc_app，lib/fy/）Flutter 参考实现；按用户指定参考移植，原仓库声明飞扬俱乐部自用、未附开源许可证 |
 
 推荐模型权重与 llama.cpp 原生运行时均不在本仓库提交；运行时由 llamadart 的构建钩子在构建时下载，模型只在用户主动下载时获取。你分发本应用或模型时须自行遵守对应许可与条款。

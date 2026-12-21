@@ -8,6 +8,7 @@ import 'controllers/chat_controller.dart';
 import 'controllers/focus_controller.dart';
 import 'controllers/schedule_controller.dart';
 import 'controllers/update_controller.dart';
+import 'fy/fy.dart';
 import 'models.dart';
 import 'pages/chat_page.dart';
 import 'pages/focus_page.dart';
@@ -66,6 +67,12 @@ class _FeiyangMobileAppState extends State<FeiyangMobileApp>
     }
   }
 
+  void _selectTab(int index) {
+    if (index == _index) return;
+    HapticFeedback.selectionClick();
+    setState(() => _index = index);
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _focus.tick();
@@ -94,6 +101,10 @@ class _FeiyangMobileAppState extends State<FeiyangMobileApp>
       title: '飞扬娘 · 随身版',
       debugShowCheckedModeBanner: false,
       theme: buildFyTheme(),
+      builder: (context, child) => ColoredBox(
+        color: FyColors.paper,
+        child: FyGround(child: child ?? const SizedBox.shrink()),
+      ),
       home: _ready
           ? Builder(
               builder: (context) {
@@ -108,41 +119,47 @@ class _FeiyangMobileAppState extends State<FeiyangMobileApp>
                   },
                   child: Scaffold(
                     resizeToAvoidBottomInset: true,
-                    body: IndexedStack(
-                      index: _index,
-                      children: [
-                        HomePage(
-                          focus: _focus,
-                          schedule: _schedule,
-                          chat: _chat,
-                          onNavigate: (i) => setState(() => _index = i),
-                          onStartFocus: _startFocusFromHome,
-                        ),
-                        ChatPage(chat: _chat),
-                        FocusPage(focus: _focus),
-                        SchedulePage(schedule: _schedule),
-                        ProfilePage(chat: _chat, update: _updates),
-                      ],
+                    backgroundColor: Colors.transparent,
+                    body: FyDrive(
+                      key: ValueKey('tab-$_index'),
+                      duration: Fy.shutter,
+                      curve: Fy.mech,
+                      child: IndexedStack(
+                        index: _index,
+                        children: [
+                          HomePage(
+                            focus: _focus,
+                            schedule: _schedule,
+                            chat: _chat,
+                            onNavigate: _selectTab,
+                            onStartFocus: _startFocusFromHome,
+                          ),
+                          ChatPage(chat: _chat),
+                          FocusPage(focus: _focus),
+                          SchedulePage(schedule: _schedule),
+                          ProfilePage(chat: _chat, update: _updates),
+                        ],
+                      ),
                     ),
                     bottomNavigationBar: keyboardOpen
                         ? null
-                        : _BottomNav(
-                            index: _index,
-                            onChanged: (i) => setState(() => _index = i),
-                          ),
+                        : _BottomNav(index: _index, onChanged: _selectTab),
                   ),
                 );
               },
             )
           : Scaffold(
+              backgroundColor: Colors.transparent,
               body: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(28),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(28),
+                      ClipPath(
+                        clipper: const ShapeBorderClipper(
+                          shape: FyCutBorder(topLeft: Fy.cutLarge),
+                        ),
                         child: Image.asset(
                           'assets/images/app_icon.png',
                           width: 108,
@@ -150,13 +167,11 @@ class _FeiyangMobileAppState extends State<FeiyangMobileApp>
                         ),
                       ),
                       const SizedBox(height: 18),
-                      Text(
-                        '飞扬娘 · 随身版',
-                        style: FyType.body(
-                          21,
-                          color: FyColors.ink,
-                          weight: FontWeight.w700,
-                        ),
+                      FyBrand(
+                        en: 'FEIYANG',
+                        zh: '飞扬娘 · 随身版',
+                        eyebrow: 'MOBILE COMPANION',
+                        size: 32,
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -175,19 +190,15 @@ class _FeiyangMobileAppState extends State<FeiyangMobileApp>
                           style: FyType.body(12.5, color: FyColors.gray),
                         ),
                         const SizedBox(height: 14),
-                        FilledButton(
+                        FyButton(
+                          '重试',
                           onPressed: () {
                             setState(() => _initError = null);
                             unawaited(_initialize());
                           },
-                          child: const Text('重试'),
                         ),
                       ] else
-                        const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.4),
-                        ),
+                        const SizedBox(width: 200, child: FyProgress()),
                     ],
                   ),
                 ),
@@ -205,42 +216,16 @@ class _BottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: FyColors.panel,
-        border: Border(top: BorderSide(color: FyColors.rule)),
-      ),
-      child: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: onChanged,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.wb_sunny_outlined),
-            selectedIcon: Icon(Icons.wb_sunny_rounded),
-            label: '今日',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.chat_bubble_outline_rounded),
-            selectedIcon: Icon(Icons.chat_bubble_rounded),
-            label: '聊天',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.timer_outlined),
-            selectedIcon: Icon(Icons.timer_rounded),
-            label: '专注',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_today_outlined),
-            selectedIcon: Icon(Icons.calendar_month_rounded),
-            label: '课表',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: '我的',
-          ),
-        ],
-      ),
+    return FyTabBar(
+      items: const [
+        FyTabItem(en: 'TODAY', zh: '今日'),
+        FyTabItem(en: 'CHAT', zh: '聊天'),
+        FyTabItem(en: 'FOCUS', zh: '专注'),
+        FyTabItem(en: 'SCHEDULE', zh: '课表'),
+        FyTabItem(en: 'PROFILE', zh: '我的'),
+      ],
+      current: index,
+      onTap: onChanged,
     );
   }
 }

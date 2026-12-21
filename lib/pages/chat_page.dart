@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_theme.dart';
 import '../chat_sheets.dart';
 import '../controllers/chat_controller.dart';
+import '../fy/fy.dart';
 import '../model_catalog.dart';
 import '../models.dart';
 import '../widgets.dart';
@@ -173,8 +174,12 @@ class _ChatPageState extends State<ChatPage> {
       await chat.attachImageFromPath(path);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('无法打开图片选择器：$error')));
+      showFyToast(
+        context,
+        '无法打开图片选择器：$error',
+        tone: FyTone.danger,
+        bottomOffset: 96,
+      );
     }
   }
 
@@ -201,16 +206,48 @@ class _ChatPageState extends State<ChatPage> {
         final top = MediaQuery.paddingOf(context).top;
         return Column(
           children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(16, top + 10, 12, 6),
-              child: Row(
+            Container(
+              padding: EdgeInsets.fromLTRB(16, top + 8, 8, 8),
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: FyColors.rule)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Row(
+                              children: [
+                                const FyEyebrow('CHAT', slash: true),
+                                const SizedBox(width: 8),
+                                FyPill(
+                                  label: chat.supportsImages
+                                      ? '本地多模态'
+                                      : chat.isModelLoaded
+                                      ? '本地模型'
+                                      : '离线',
+                                  icon: chat.supportsImages
+                                      ? Icons.auto_awesome_rounded
+                                      : Icons.offline_bolt_outlined,
+                                  color: chat.supportsImages
+                                      ? FyColors.info
+                                      : chat.isModelLoaded
+                                      ? FyColors.ok
+                                      : FyColors.accentWarm,
+                                  background: chat.supportsImages
+                                      ? FyColors.info.withValues(alpha: 0.14)
+                                      : chat.isModelLoaded
+                                      ? FyColors.okSoft
+                                      : FyColors.accentSoft,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
                             Text(
                               '聊天',
                               style: FyType.display(
@@ -220,95 +257,70 @@ class _ChatPageState extends State<ChatPage> {
                                 height: 1.15,
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            FyPill(
-                              label: chat.supportsImages
-                                  ? '本地多模态'
-                                  : chat.isModelLoaded
-                                  ? '本地模型'
-                                  : '离线',
-                              icon: chat.supportsImages
-                                  ? Icons.auto_awesome_rounded
-                                  : Icons.offline_bolt_outlined,
-                              color: chat.supportsImages
-                                  ? FyColors.info
-                                  : chat.isModelLoaded
-                                  ? FyColors.ok
-                                  : FyColors.accentWarm,
-                              background: chat.supportsImages
-                                  ? FyColors.info.withValues(alpha: 0.14)
-                                  : chat.isModelLoaded
-                                  ? FyColors.okSoft
-                                  : FyColors.accentSoft,
-                            ),
                           ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
+                      ),
+                      FyIconAction(
+                        icon: Icons.memory_rounded,
+                        tooltip: '本地模型管理',
+                        onPressed: chat.generating
+                            ? null
+                            : () => showModelSheet(context, chat),
+                      ),
+                      FyIconAction(
+                        icon: Icons.tune_rounded,
+                        tooltip: '自定义性格',
+                        onPressed: chat.generating
+                            ? null
+                            : () => showPersonalityDialog(context, chat),
+                      ),
+                      FyIconAction(
+                        icon: Icons.delete_sweep_outlined,
+                        tooltip: '清空对话',
+                        onPressed:
+                            chat.messages.isEmpty ||
+                                chat.generating ||
+                                chat.busy
+                            ? null
+                            : () => chat.clearMessages(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      Container(
+                        width: 5,
+                        height: 5,
+                        color: chat.isModelLoaded ? FyColors.ok : FyColors.dim,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
                           chat.supportsImages
-                              ? '${chat.displayModelName} · 图片 + 文字 · 对话只在本机'
+                              ? '${chat.displayModelName} / 图片 + 文字 / 对话只在本机'
                               : chat.isModelLoaded
-                              ? '${chat.modelFileName} · 对话只在本机'
-                              : '轻量 1B 或 Gemma 4 E2B 多模态 · 下载后离线聊天',
+                              ? '${chat.modelFileName} / 对话只在本机'
+                              : '轻量 1B 或 Gemma 4 E2B 多模态 / 下载后离线聊天',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: FyType.mono(9.5, color: FyColors.dim),
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+                  if (chat.isModelLoaded) ...[
+                    const SizedBox(height: 5),
+                    FyMono(
+                      '性格 / ${chat.personality}',
+                      size: 10,
+                      color: FyColors.gray,
+                      maxLines: 1,
                     ),
-                  ),
-                  FyIconAction(
-                    icon: Icons.memory_rounded,
-                    tooltip: '本地模型管理',
-                    onPressed: chat.generating
-                        ? null
-                        : () => showModelSheet(context, chat),
-                  ),
-                  const SizedBox(width: 6),
-                  FyIconAction(
-                    icon: Icons.tune_rounded,
-                    tooltip: '自定义性格',
-                    onPressed: chat.generating
-                        ? null
-                        : () => showPersonalityDialog(context, chat),
-                  ),
-                  const SizedBox(width: 6),
-                  FyIconAction(
-                    icon: Icons.delete_sweep_outlined,
-                    tooltip: '清空对话',
-                    onPressed:
-                        chat.messages.isEmpty || chat.generating || chat.busy
-                        ? null
-                        : () => chat.clearMessages(),
-                  ),
+                  ],
                 ],
               ),
             ),
-            if (chat.isModelLoaded)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: FyColors.ok,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        '性格：${chat.personality}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: FyType.body(11.5, color: FyColors.gray),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             Expanded(
               child: chat.messages.isEmpty && !chat.generating
                   ? _EmptyChat(
@@ -348,156 +360,161 @@ class _EmptyChat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ready = chat.isModelLoaded;
+    final description = ready
+        ? chat.supportsImages
+              ? '我是本地运行的 Gemma 4 E2B 多模态离线助手。点输入框左侧的图片按钮，可以发图问我是谁、读题、翻译图中文字；也可以直接聊天。图片和对话都不会离开手机。'
+              : '我是本地运行的离线小助手。可以问我学习计划、代码、写作或随便聊聊；对话不会离开这台手机。\n想要看图？在右上角「本地模型管理」切换到 Gemma 4 E2B 多模态。'
+        : chat.downloading
+        ? '正在下载 ${chat.downloadingModelId == kGemma4E2BModelId ? 'Gemma 4 E2B 多模态' : '本地模型'} ${chat.downloadProgress == null ? '' : '${((chat.downloadProgress ?? 0) * 100).toStringAsFixed(0)}%'}，下载完成后就能离线聊天。'
+        : chat.loadingModel
+        ? chat.activeModelId == kGemma4E2BModelId
+              ? '正在加载 Gemma 4 E2B 多模态模型与视觉投影器，首次可能需要更久…'
+              : '正在把本地模型加载进内存，请稍候…'
+        : '先选择本地模型：轻量 Gemma 3 1B（769 MB，纯文字）适合大多数手机；Gemma 4 E2B 多模态（3.17 GB，可看图）适合性能更好的手机。一次下载后断网可用，也可以导入已有 GGUF。';
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(22, 8, 22, 18),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 132,
-            height: 132,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [Color(0x38FF5340), Color(0x00FF5340)],
+          FyPower(
+            child: FyCard(
+              cut: true,
+              accentEdge: true,
+              padding: const EdgeInsets.fromLTRB(14, 12, 2, 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FyEyebrow(
+                            ready ? 'READY' : 'OFFLINE FIRST',
+                            slash: true,
+                            color: FyColors.accentInk,
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            ready ? '想聊点什么？' : '把飞扬娘装进口袋',
+                            style: FyType.body(
+                              21,
+                              color: FyColors.ink,
+                              weight: FontWeight.w700,
+                              height: 1.3,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          Text(
+                            description,
+                            style: FyType.body(
+                              12.5,
+                              color: FyColors.gray,
+                              height: 1.65,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  MascotImage(
+                    ready
+                        ? 'assets/images/mascot/smile_sm.webp'
+                        : 'assets/images/mascot/wink_sm.webp',
+                    height: 138,
+                  ),
+                ],
               ),
             ),
-            alignment: Alignment.center,
-            child: MascotImage(
-              ready
-                  ? 'assets/images/mascot/smile_sm.webp'
-                  : 'assets/images/mascot/wink_sm.webp',
-              height: 124,
-            ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            ready ? '想聊点什么？' : '把飞扬娘装进口袋',
-            style: FyType.body(
-              20,
-              color: FyColors.ink,
-              weight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            ready
-                ? chat.supportsImages
-                      ? '我是本地运行的 Gemma 4 E2B 多模态离线助手。点输入框左侧的图片按钮，可以发图问我是谁、读题、翻译图中文字；也可以直接聊天。图片和对话都不会离开手机。'
-                      : '我是本地运行的离线小助手。可以问我学习计划、代码、写作或随便聊聊；对话不会离开这台手机。\n想要看图？在右上角「本地模型管理」切换到 Gemma 4 E2B 多模态。'
-                : chat.downloading
-                ? '正在下载 ${chat.downloadingModelId == kGemma4E2BModelId ? 'Gemma 4 E2B 多模态' : '本地模型'} ${chat.downloadProgress == null ? '' : '${((chat.downloadProgress ?? 0) * 100).toStringAsFixed(0)}%'}，下载完成后就能离线聊天。'
-                : chat.loadingModel
-                ? chat.activeModelId == kGemma4E2BModelId
-                      ? '正在加载 Gemma 4 E2B 多模态模型与视觉投影器，首次可能需要更久…'
-                      : '正在把本地模型加载进内存，请稍候…'
-                : '先选择本地模型：轻量 Gemma 3 1B（769 MB，纯文字）适合大多数手机；Gemma 4 E2B 多模态（3.17 GB，可看图）适合性能更好的手机。一次下载后断网可用，也可以导入已有 GGUF。',
-            textAlign: TextAlign.center,
-            style: FyType.body(13, color: FyColors.gray, height: 1.65),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           if (!ready) ...[
             if (chat.downloading) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  value: chat.downloadProgress,
-                  minHeight: 8,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
+              FyProgress(value: chat.downloadProgress),
+              const SizedBox(height: 7),
+              FyMono(
                 '${formatBytes(chat.downloadReceived)} / ${formatBytes(chat.downloadTotal > 0 ? chat.downloadTotal : chat.downloadReceived)}',
-                style: FyType.mono(10.5, color: FyColors.ink2),
+                size: 10.5,
+                color: FyColors.ink2,
               ),
               if (chat.downloadingFileName != null) ...[
-                const SizedBox(height: 4),
-                Text(
+                const SizedBox(height: 3),
+                FyMono(
                   chat.downloadingFileName!,
-                  textAlign: TextAlign.center,
-                  style: FyType.mono(9.5, color: FyColors.dim),
+                  size: 9.5,
+                  color: FyColors.dim,
+                  maxLines: 1,
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
             ] else if (chat.loadingModel) ...[
-              const Row(
-                mainAxisSize: MainAxisSize.min,
+              const FyProgress(),
+              const SizedBox(height: 7),
+              const FyMono('正在加载模型…', size: 11, color: FyColors.ink2),
+              const SizedBox(height: 10),
+            ],
+            FyIn(
+              index: 1,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  SizedBox(width: 8),
-                  Text(
-                    '正在加载模型…',
-                    style: TextStyle(fontSize: 13, color: FyColors.ink2),
-                  ),
+                  if (chat.hasModelFile && !chat.loadingModel) ...[
+                    FyButton(
+                      '加载 ${chat.displayModelName}',
+                      icon: Icons.play_arrow_rounded,
+                      expand: true,
+                      onPressed: () {
+                        final path = chat.modelPath;
+                        if (chat.activeModelId == kCustomModelId &&
+                            path != null) {
+                          chat.loadModelFromPath(path);
+                        } else {
+                          chat.loadModelById(chat.activeModelId);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 7),
+                    FyButton(
+                      '管理本地模型',
+                      kind: FyButtonKind.ghost,
+                      icon: Icons.developer_board_rounded,
+                      expand: true,
+                      onPressed: chat.busy ? null : onOpenModels,
+                    ),
+                  ] else ...[
+                    FyButton(
+                      '下载 Gemma 3 1B（769 MB）',
+                      icon: Icons.download_rounded,
+                      expand: true,
+                      onPressed: chat.busy
+                          ? null
+                          : () => chat.downloadRecommendedModel(),
+                    ),
+                    const SizedBox(height: 7),
+                    FyButton(
+                      '高性能手机：Gemma 4 E2B 多模态',
+                      kind: FyButtonKind.ghost,
+                      icon: Icons.auto_awesome_rounded,
+                      expand: true,
+                      onPressed: chat.busy ? null : onOpenModels,
+                    ),
+                    const SizedBox(height: 7),
+                    FyButton(
+                      '导入 GGUF',
+                      kind: FyButtonKind.ghost,
+                      icon: Icons.folder_open_rounded,
+                      expand: true,
+                      onPressed: chat.busy ? null : onOpenModels,
+                    ),
+                  ],
                 ],
               ),
-              const SizedBox(height: 12),
-            ],
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                if (chat.hasModelFile && !chat.loadingModel)
-                  FilledButton.icon(
-                    onPressed: () {
-                      final path = chat.modelPath;
-                      if (chat.activeModelId == kCustomModelId &&
-                          path != null) {
-                        chat.loadModelFromPath(path);
-                      } else {
-                        chat.loadModelById(chat.activeModelId);
-                      }
-                    },
-                    icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                    label: Text('加载 ${chat.displayModelName}'),
-                  ),
-                if (chat.hasModelFile)
-                  OutlinedButton.icon(
-                    onPressed: chat.busy ? null : onOpenModels,
-                    icon: const Icon(Icons.developer_board_rounded, size: 19),
-                    label: const Text('管理本地模型'),
-                  )
-                else ...[
-                  FilledButton.icon(
-                    onPressed: chat.busy
-                        ? null
-                        : () => chat.downloadRecommendedModel(),
-                    icon: const Icon(Icons.download_rounded, size: 19),
-                    label: const Text('下载 Gemma 3 1B（769 MB）'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: chat.busy ? null : onOpenModels,
-                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                    label: const Text('高性能手机：Gemma 4 E2B 多模态'),
-                  ),
-                ],
-                OutlinedButton.icon(
-                  onPressed: chat.busy ? null : onOpenModels,
-                  icon: const Icon(Icons.folder_open_rounded, size: 18),
-                  label: const Text('导入 GGUF'),
-                ),
-              ],
             ),
           ] else ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 2, bottom: 8),
-                child: Text(
-                  '试着问问我',
-                  style: FyType.mono(
-                    10,
-                    color: FyColors.dim,
-                    letterSpacing: 0.4,
-                  ),
-                ),
-              ),
-            ),
+            const FyEyebrow('TRY ASKING', slash: true),
+            const SizedBox(height: 6),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -508,19 +525,10 @@ class _EmptyChat extends StatelessWidget {
                   '给我讲个冷笑话',
                   '写一段简短的加油话',
                 ])
-                  ActionChip(
+                  FyButton(
+                    suggestion,
+                    kind: FyButtonKind.ghost,
                     onPressed: () => onSuggestion(suggestion),
-                    avatar: const Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 15,
-                      color: FyColors.accentWarm,
-                    ),
-                    label: Text(suggestion),
-                    backgroundColor: FyColors.panel,
-                    side: const BorderSide(color: FyColors.rule),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
                   ),
               ],
             ),
@@ -557,15 +565,22 @@ class _MessageList extends StatelessWidget {
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
-      padding: const EdgeInsets.fromLTRB(15, 8, 15, 12),
+      padding: const EdgeInsets.fromLTRB(14, 9, 14, 12),
       itemCount: count,
       itemBuilder: (context, index) {
         if (index >= messages.length) {
-          return _ThinkingIndicator(
-            text: showWorking ? '飞扬娘正在组织语言…' : '飞扬娘正在思考…',
+          return FyCome(
+            key: const ValueKey('thinking'),
+            child: _ThinkingIndicator(
+              text: showWorking ? '飞扬娘正在组织语言…' : '飞扬娘正在思考…',
+            ),
           );
         }
-        return _MessageBubble(message: messages[index]);
+        final message = messages[index];
+        return FyCome(
+          key: ValueKey('msg-${message.id}'),
+          child: _MessageBubble(message: message),
+        );
       },
     );
   }
@@ -585,24 +600,24 @@ class _ThinkingIndicator extends StatelessWidget {
           Container(
             width: 30,
             height: 30,
-            decoration: BoxDecoration(
-              color: FyColors.accentSoft,
-              borderRadius: BorderRadius.circular(10),
-            ),
+            color: FyColors.panel2,
             child: const Icon(
               Icons.auto_awesome_rounded,
-              size: 16,
+              size: 15,
               color: FyColors.accentWarm,
             ),
           ),
-          const SizedBox(width: 8),
-          const SizedBox(
-            width: 13,
-            height: 13,
-            child: CircularProgressIndicator(strokeWidth: 2),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FyMono(text, size: 10, color: FyColors.gray),
+                const SizedBox(height: 5),
+                const FyProgress(),
+              ],
+            ),
           ),
-          const SizedBox(width: 8),
-          Text(text, style: FyType.mono(10.5, color: FyColors.gray)),
         ],
       ),
     );
@@ -617,60 +632,52 @@ class _MessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (message.fromUser) {
+      const shape = FyCutBorder.click();
       return Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 4, left: 48),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [FyColors.accentWarm, FyColors.accent],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+        padding: const EdgeInsets.only(top: 8, bottom: 4, left: 44),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: ClipPath(
+            clipper: const ShapeBorderClipper(shape: shape),
+            child: ColoredBox(
+              color: FyColors.accent,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 10,
                 ),
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(17),
-                  topRight: Radius.circular(17),
-                  bottomLeft: Radius.circular(17),
-                  bottomRight: Radius.circular(5),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (message.imageBytes != null) ...[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(11),
-                      child: Image.memory(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (message.imageBytes != null) ...[
+                      Image.memory(
                         message.imageBytes!,
                         width: 218,
                         height: 176,
                         fit: BoxFit.cover,
                         gaplessPlayback: true,
                       ),
+                      const SizedBox(height: 8),
+                    ],
+                    Text(
+                      message.text,
+                      style: FyType.body(
+                        14.5,
+                        color: FyColors.onAccent,
+                        weight: FontWeight.w600,
+                        height: 1.5,
+                      ),
                     ),
-                    const SizedBox(height: 8),
                   ],
-                  Text(
-                    message.text,
-                    style: FyType.body(
-                      14.5,
-                      color: FyColors.onAccent,
-                      weight: FontWeight.w600,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ],
+          ),
         ),
       );
     }
     return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 4, right: 28),
+      padding: const EdgeInsets.only(top: 8, bottom: 4, right: 22),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -678,11 +685,8 @@ class _MessageBubble extends StatelessWidget {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: FyColors.accentSoft,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: FyColors.accent.withValues(alpha: 0.25),
-              ),
+              color: FyColors.panel2,
+              border: Border.all(color: FyColors.rule),
             ),
             alignment: Alignment.center,
             child: const MascotImage(
@@ -696,20 +700,14 @@ class _MessageBubble extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(13, 10, 13, 10),
                   decoration: const BoxDecoration(
                     color: FyColors.panel,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(5),
-                      topRight: Radius.circular(17),
-                      bottomLeft: Radius.circular(17),
-                      bottomRight: Radius.circular(17),
-                    ),
-                    border: Border.fromBorderSide(
-                      BorderSide(color: FyColors.rule),
+                    border: Border(
+                      top: BorderSide(color: FyColors.rule),
+                      right: BorderSide(color: FyColors.rule),
+                      bottom: BorderSide(color: FyColors.rule),
+                      left: BorderSide(color: FyColors.accent, width: 3),
                     ),
                   ),
                   child: Text(
@@ -765,7 +763,7 @@ class _Composer extends StatelessWidget {
         !chat.attachingImage;
     return Container(
       decoration: const BoxDecoration(
-        color: FyColors.paper,
+        color: FyColors.panel,
         border: Border(top: BorderSide(color: FyColors.rule)),
       ),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
@@ -776,64 +774,21 @@ class _Composer extends StatelessWidget {
           if (chat.error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(11, 8, 4, 8),
-                decoration: BoxDecoration(
-                  color: FyColors.accentSoft,
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(
-                    color: FyColors.accent.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 1),
-                      child: Icon(
-                        Icons.error_outline_rounded,
-                        size: 16,
-                        color: FyColors.accentWarm,
-                      ),
-                    ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        chat.error!,
-                        style: FyType.body(
-                          12,
-                          color: FyColors.ink2,
-                          height: 1.45,
-                        ),
-                      ),
-                    ),
-                    InkWell(
-                      onTap: onDismissError,
-                      borderRadius: BorderRadius.circular(8),
-                      child: const Padding(
-                        padding: EdgeInsets.all(4),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 16,
-                          color: FyColors.gray,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              child: FyNotice(
+                chat.error!,
+                tone: FyTone.danger,
+                actionLabel: '关闭',
+                onTap: onDismissError,
               ),
             ),
           if (chat.attachingImage)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 8),
+                  const FyProgress(),
+                  const SizedBox(height: 5),
                   Text(
                     '正在处理图片（缩放/压缩），请稍候…',
                     style: FyType.body(11.5, color: FyColors.gray),
@@ -844,62 +799,59 @@ class _Composer extends StatelessWidget {
           else if (chat.pendingImageBytes != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(7, 7, 2, 7),
-                decoration: BoxDecoration(
-                  color: FyColors.panel2,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: FyColors.rule),
+              child: FyDrive(
+                key: ValueKey(
+                  'pending-${chat.pendingImageName}-${chat.pendingImageBytes!.length}',
                 ),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.memory(
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(7, 7, 2, 7),
+                  decoration: BoxDecoration(
+                    color: FyColors.panel2,
+                    border: Border.all(color: FyColors.rule),
+                  ),
+                  child: Row(
+                    children: [
+                      Image.memory(
                         chat.pendingImageBytes!,
                         width: 52,
                         height: 52,
                         fit: BoxFit.cover,
                         gaplessPlayback: true,
                       ),
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            chat.pendingImageName ?? '图片',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: FyType.body(
-                              12.5,
-                              color: FyColors.ink2,
-                              weight: FontWeight.w600,
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              chat.pendingImageName ?? '图片',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: FyType.body(
+                                12.5,
+                                color: FyColors.ink2,
+                                weight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '将随下一条消息发送给 ${chat.displayModelName}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: FyType.body(10.5, color: FyColors.dim),
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            Text(
+                              '将随下一条消息发送给 ${chat.displayModelName}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: FyType.body(10.5, color: FyColors.dim),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: '移除图片',
-                      onPressed: chat.generating
-                          ? null
-                          : chat.clearPendingImage,
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        size: 18,
-                        color: FyColors.gray,
+                      FyIconAction(
+                        icon: Icons.close_rounded,
+                        tooltip: '移除图片',
+                        onPressed: chat.generating
+                            ? null
+                            : chat.clearPendingImage,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -941,7 +893,7 @@ class _Composer extends StatelessWidget {
                         ? '给这张图片问个问题…'
                         : '问飞扬娘一个问题…',
                     contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
+                      horizontal: 12,
                       vertical: 12,
                     ),
                   ),
@@ -952,16 +904,16 @@ class _Composer extends StatelessWidget {
                 _RoundActionButton(
                   icon: Icons.stop_rounded,
                   tooltip: '停止生成',
-                  background: FyColors.panel3,
+                  background: FyColors.panel2,
                   foreground: FyColors.accentWarm,
-                  borderColor: FyColors.accent.withValues(alpha: 0.4),
+                  borderColor: FyColors.accent.withValues(alpha: 0.5),
                   onTap: onStop,
                 )
               else
                 _RoundActionButton(
                   icon: Icons.arrow_upward_rounded,
                   tooltip: '发送',
-                  background: canSend ? FyColors.accent : FyColors.panel3,
+                  background: canSend ? FyColors.accent : FyColors.panel2,
                   foreground: canSend ? FyColors.onAccent : FyColors.dim,
                   onTap: canSend ? onSend : null,
                 ),
@@ -1021,26 +973,26 @@ class _RoundActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shape = FyCutBorder.click(
+      side: BorderSide(color: borderColor ?? FyColors.rule),
+    );
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: background,
-        borderRadius: BorderRadius.circular(15),
-        child: InkWell(
-          onTap: onTap == null ? null : () => onTap!(),
-          borderRadius: BorderRadius.circular(15),
-          child: Container(
-            width: 48,
-            height: 48,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(
-                color: borderColor ?? Colors.transparent,
-                width: 1,
-              ),
+      child: ClipPath(
+        clipper: ShapeBorderClipper(shape: shape),
+        child: Material(
+          color: background,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap == null ? null : () => onTap!(),
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: FyColors.ink.withValues(alpha: 0.06),
+            child: SizedBox(
+              width: 46,
+              height: 46,
+              child: Icon(icon, size: 22, color: foreground),
             ),
-            child: Icon(icon, size: 24, color: foreground),
           ),
         ),
       ),

@@ -1,5 +1,6 @@
 import 'package:feiyang_pet_android/app_theme.dart';
 import 'package:feiyang_pet_android/controllers/schedule_controller.dart';
+import 'package:feiyang_pet_android/fy/fy.dart';
 import 'package:feiyang_pet_android/pages/schedule_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,6 +74,7 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('导入'), findsOneWidget);
     await tester.tap(find.text('导入'));
     await tester.pumpAndSettle();
@@ -136,6 +138,7 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(find.text('导入'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('JSON 粘贴'));
@@ -145,8 +148,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('校验失败：内容不是有效的 JSON。'), findsOneWidget);
     expect(schedule.courses, hasLength(6), reason: '校验失败不应改动现有课表');
-    final save = tester.widget<FilledButton>(
-      find.ancestor(of: find.text('保存导入'), matching: find.byType(FilledButton)),
+    final save = tester.widget<FyButton>(
+      find.ancestor(of: find.text('保存导入'), matching: find.byType(FyButton)),
     );
     expect(save.onPressed, isNull);
     expect(tester.takeException(), isNull);

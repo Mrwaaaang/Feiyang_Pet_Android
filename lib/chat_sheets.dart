@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
 import 'controllers/chat_controller.dart';
+import 'fy/fy.dart';
 import 'model_catalog.dart';
 import 'models.dart';
 import 'widgets.dart';
@@ -13,56 +14,49 @@ Future<void> showPersonalityDialog(
   ChatController chat,
 ) async {
   final controller = TextEditingController(text: chat.personality);
-  final saved = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Row(
-        children: [
-          Icon(Icons.tune_rounded, color: FyColors.accentWarm, size: 21),
-          SizedBox(width: 8),
-          Text('自定义聊天性格'),
-        ],
-      ),
-      content: SizedBox(
-        width: 360,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '写下你希望飞扬娘说话的语气、身份或习惯。它会作为前置提示词追加在内置系统提示之后，只保存在本机。',
-                style: FyType.body(12.5, color: FyColors.gray, height: 1.55),
+  final saved = await showFyDialog<bool>(
+    context,
+    builder: (dialogContext) => FyDialog(
+      title: '自定义聊天性格',
+      en: 'PERSONALITY',
+      body: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '写下你希望飞扬娘说话的语气、身份或习惯。它会作为前置提示词追加在内置系统提示之后，只保存在本机。',
+              style: FyType.body(12.5, color: FyColors.gray, height: 1.55),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              maxLines: 5,
+              minLines: 5,
+              maxLength: 2000,
+              autofocus: false,
+              style: FyType.body(14.5, color: FyColors.ink, height: 1.55),
+              decoration: const InputDecoration(
+                hintText: '例如：像一位温柔但严格的学姐，回答分点、简洁。',
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                maxLines: 5,
-                minLines: 5,
-                maxLength: 2000,
-                autofocus: false,
-                style: FyType.body(14.5, color: FyColors.ink, height: 1.55),
-                decoration: const InputDecoration(
-                  hintText: '例如：像一位温柔但严格的学姐，回答分点、简洁。',
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       actions: [
-        TextButton(
+        FyButton(
+          '恢复默认',
+          kind: FyButtonKind.ghost,
           onPressed: () => controller.text = kDefaultChatPersonality,
-          child: const Text('恢复默认'),
         ),
-        TextButton(
+        FyButton(
+          '取消',
+          kind: FyButtonKind.ghost,
           onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: const Text('取消'),
         ),
-        FilledButton(
+        FyButton(
+          '保存性格',
           onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: const Text('保存性格'),
         ),
       ],
     ),
@@ -73,82 +67,62 @@ Future<void> showPersonalityDialog(
   controller.dispose();
 }
 
-/// 底部弹出模型管理：轻量 Gemma 3 1B（纯文字）与高性能手机用的
-/// Gemma 4 E2B 多模态档位，支持分文件下载/断点续传/加载/卸载/删除与自定义 GGUF 导入。
+/// 底部弹出模型管理：fy 底部面板（360ms 机械推入、左上大切角）。
 Future<void> showModelSheet(BuildContext context, ChatController chat) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (sheetContext) => AnimatedBuilder(
-      animation: chat,
-      builder: (context, _) {
-        final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(18, 2, 18, 18 + bottomInset),
-          child: SingleChildScrollView(
+  return showFySheet<void>(
+    context,
+    en: 'LOCAL MODELS',
+    title: '本地聊天模型',
+    children: [
+      AnimatedBuilder(
+        animation: chat,
+        builder: (context, _) {
+          final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+          return Padding(
+            padding: EdgeInsets.only(bottom: 18 + bottomInset),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: FyColors.accentSoft,
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: const Icon(
-                        Icons.developer_board_rounded,
-                        color: FyColors.accentWarm,
-                        size: 21,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '本地聊天模型',
-                            style: FyType.body(
-                              18,
-                              color: FyColors.ink,
-                              weight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            '按手机性能选档位 · 推理与图片不出手机',
-                            style: FyType.mono(9.5, color: FyColors.dim),
-                          ),
-                        ],
+                      child: FyMono(
+                        '按手机性能选档位 / 推理与图片不出手机',
+                        size: 10,
+                        color: FyColors.dim,
                       ),
                     ),
                     FyIconAction(
                       icon: Icons.close_rounded,
                       tooltip: '关闭',
-                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 6),
                 if (chat.isModelLoaded) ...[
                   FyCard(
-                    color: FyColors.okSoft,
-                    borderColor: FyColors.ok.withValues(alpha: 0.35),
-                    padding: const EdgeInsets.all(13),
+                    accentEdge: true,
+                    borderColor:
+                        (chat.supportsImages ? FyColors.info : FyColors.ok)
+                            .withValues(alpha: 0.45),
+                    padding: const EdgeInsets.fromLTRB(12, 11, 8, 11),
                     child: Row(
                       children: [
-                        Icon(
-                          chat.supportsImages
-                              ? Icons.auto_awesome_rounded
-                              : Icons.check_circle_rounded,
+                        Container(
+                          width: 34,
+                          height: 34,
                           color: chat.supportsImages
                               ? FyColors.info
                               : FyColors.ok,
-                          size: 20,
+                          child: Icon(
+                            chat.supportsImages
+                                ? Icons.auto_awesome_rounded
+                                : Icons.check_rounded,
+                            color: FyColors.onAccent,
+                            size: 18,
+                          ),
                         ),
                         const SizedBox(width: 9),
                         Expanded(
@@ -157,10 +131,10 @@ Future<void> showModelSheet(BuildContext context, ChatController chat) {
                             children: [
                               Text(
                                 chat.supportsImages
-                                    ? '当前已加载 · 多模态（图片 + 文字）'
-                                    : '当前已加载',
+                                    ? '当前已加载 / 多模态（图片 + 文字）'
+                                    : '当前已加载 / 纯文字',
                                 style: FyType.body(
-                                  12.5,
+                                  12,
                                   color: chat.supportsImages
                                       ? FyColors.info
                                       : FyColors.ok,
@@ -169,7 +143,7 @@ Future<void> showModelSheet(BuildContext context, ChatController chat) {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${chat.displayModelName} · ${chat.modelFileName}',
+                                '${chat.displayModelName} / ${chat.modelFileName}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: FyType.mono(10, color: FyColors.ink2),
@@ -177,11 +151,13 @@ Future<void> showModelSheet(BuildContext context, ChatController chat) {
                             ],
                           ),
                         ),
-                        TextButton(
+                        const SizedBox(width: 4),
+                        FyButton(
+                          '卸载',
+                          kind: FyButtonKind.ghost,
                           onPressed: chat.generating || chat.busy
                               ? null
                               : () => chat.unloadModel(),
-                          child: const Text('卸载'),
                         ),
                       ],
                     ),
@@ -189,20 +165,18 @@ Future<void> showModelSheet(BuildContext context, ChatController chat) {
                   const SizedBox(height: 10),
                 ],
                 if (chat.error != null) ...[
-                  _SheetNotice(text: chat.error!, danger: true),
+                  FyNotice(chat.error!, tone: FyTone.danger),
                   const SizedBox(height: 10),
                 ],
                 if (chat.notice != null && chat.error == null) ...[
-                  _SheetNotice(text: chat.notice!, danger: false),
+                  FyNotice(chat.notice!, tone: FyTone.ok),
                   const SizedBox(height: 10),
                 ],
+                const FyEyebrow('MODEL TIERS', slash: true),
+                const SizedBox(height: 3),
                 Text(
-                  '模型档位 · 下载后完全离线运行',
-                  style: FyType.mono(
-                    10,
-                    color: FyColors.dim,
-                    letterSpacing: 0.5,
-                  ),
+                  '模型档位 / 下载后完全离线运行',
+                  style: FyType.mono(10, color: FyColors.dim),
                 ),
                 const SizedBox(height: 7),
                 for (final spec in kModelCatalog) ...[
@@ -215,15 +189,14 @@ Future<void> showModelSheet(BuildContext context, ChatController chat) {
                   const SizedBox(height: 10),
                 ],
                 const SizedBox(height: 2),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: chat.busy || chat.generating
-                        ? null
-                        : () => _pickLocalGguf(context, chat),
-                    icon: const Icon(Icons.folder_open_rounded),
-                    label: const Text('从手机选择本地 GGUF 文件'),
-                  ),
+                FyButton(
+                  '从手机选择本地 GGUF 文件',
+                  kind: FyButtonKind.ghost,
+                  icon: Icons.folder_open_rounded,
+                  expand: true,
+                  onPressed: chat.busy || chat.generating
+                      ? null
+                      : () => _pickLocalGguf(context, chat),
                 ),
                 const SizedBox(height: 9),
                 Text(
@@ -233,44 +206,11 @@ Future<void> showModelSheet(BuildContext context, ChatController chat) {
                 ),
               ],
             ),
-          ),
-        );
-      },
-    ),
+          );
+        },
+      ),
+    ],
   );
-}
-
-class _SheetNotice extends StatelessWidget {
-  const _SheetNotice({required this.text, required this.danger});
-
-  final String text;
-  final bool danger;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(9),
-      decoration: BoxDecoration(
-        color: danger
-            ? FyColors.accentSoft
-            : FyColors.ok.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: danger
-              ? FyColors.accent.withValues(alpha: 0.3)
-              : FyColors.ok.withValues(alpha: 0.25),
-        ),
-      ),
-      child: Text(
-        text,
-        style: FyType.body(
-          11.5,
-          color: danger ? FyColors.accentWarm : FyColors.ok,
-          height: 1.5,
-        ),
-      ),
-    );
-  }
 }
 
 class _ModelSpecCard extends StatelessWidget {
@@ -296,7 +236,9 @@ class _ModelSpecCard extends StatelessWidget {
     final accent = spec.multimodal ? FyColors.info : FyColors.accentWarm;
     final disabled = chat.busy || chat.generating;
     return FyCard(
-      padding: const EdgeInsets.all(14),
+      cut: spec.multimodal,
+      accentEdge: loaded,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 13),
       borderColor: loaded
           ? accent.withValues(alpha: 0.65)
           : spec.multimodal
@@ -326,7 +268,7 @@ class _ModelSpecCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 7),
+          const SizedBox(height: 6),
           Text(
             spec.description,
             style: FyType.body(12.5, color: FyColors.gray, height: 1.55),
@@ -351,23 +293,19 @@ class _ModelSpecCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 3),
-          Text(
-            '${spec.capabilities} · ${spec.multimodal ? '2 个文件' : '1 个文件'}',
-            style: FyType.mono(9.5, color: FyColors.dim),
+          const SizedBox(height: 4),
+          FyMono(
+            '${spec.capabilities} / ${spec.multimodal ? '2 个文件' : '1 个文件'} / ${spec.sizeLabel}',
+            size: 9.5,
+            color: FyColors.dim,
+            maxLines: 2,
           ),
           const SizedBox(height: 10),
           if (downloading) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(5),
-              child: LinearProgressIndicator(
-                value: chat.downloadProgress,
-                minHeight: 7,
-              ),
-            ),
+            FyProgress(value: chat.downloadProgress),
             const SizedBox(height: 7),
             Text(
-              '正在下载 ${chat.downloadProgress == null ? '' : '${((chat.downloadProgress ?? 0) * 100).toStringAsFixed(0)}%'} · '
+              '正在下载 ${chat.downloadProgress == null ? '' : '${((chat.downloadProgress ?? 0) * 100).toStringAsFixed(0)}% / '}'
               '${formatBytes(chat.downloadReceived)} / ${formatBytes(chat.downloadTotal > 0 ? chat.downloadTotal : spec.totalBytes)}',
               style: FyType.mono(10, color: FyColors.ink2),
             ),
@@ -388,23 +326,13 @@ class _ModelSpecCard extends StatelessWidget {
               style: FyType.body(10.5, color: FyColors.dim, height: 1.45),
             ),
           ] else if (loading) ...[
-            Row(
-              children: [
-                const SizedBox(
-                  width: 15,
-                  height: 15,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    spec.multimodal
-                        ? '正在加载主模型与视觉投影器，首次可能需要更久…'
-                        : '正在加载模型到内存，首次可能需要十几秒…',
-                    style: FyType.body(12, color: FyColors.ink2),
-                  ),
-                ),
-              ],
+            const FyProgress(),
+            const SizedBox(height: 7),
+            Text(
+              spec.multimodal
+                  ? '正在加载主模型与视觉投影器，首次可能需要更久…'
+                  : '正在加载模型到内存，首次可能需要十几秒…',
+              style: FyType.body(12, color: FyColors.ink2),
             ),
           ] else ...[
             if (ready) ...[
@@ -415,7 +343,7 @@ class _ModelSpecCard extends StatelessWidget {
                     const SizedBox(width: 5),
                     Expanded(
                       child: Text(
-                        '当前使用中 · ${spec.multimodal ? '可发图片' : '纯文字'}',
+                        '当前使用中 / ${spec.multimodal ? '可发图片' : '纯文字'}',
                         style: FyType.body(
                           12,
                           color: accent,
@@ -423,9 +351,10 @@ class _ModelSpecCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    TextButton(
+                    FyButton(
+                      '删除模型',
+                      kind: FyButtonKind.danger,
                       onPressed: disabled ? null : onDelete,
-                      child: const Text('删除模型'),
                     ),
                   ],
                 )
@@ -433,44 +362,43 @@ class _ModelSpecCard extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: FilledButton.icon(
+                      child: FyButton(
+                        '加载模型',
+                        icon: Icons.play_arrow_rounded,
+                        expand: true,
                         onPressed: disabled || loading
                             ? null
                             : () => chat.loadModelById(spec.id),
-                        icon: const Icon(Icons.play_arrow_rounded, size: 19),
-                        label: Text('加载 ${spec.name}'),
                       ),
                     ),
                     const SizedBox(width: 6),
-                    TextButton(
+                    FyButton(
+                      '删除',
+                      kind: FyButtonKind.ghost,
                       onPressed: disabled ? null : onDelete,
-                      child: const Text('删除'),
                     ),
                   ],
                 ),
-              if (loaded)
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: disabled
-                        ? null
-                        : () => chat.loadModelById(spec.id),
-                    icon: const Icon(Icons.refresh_rounded, size: 17),
-                    label: const Text('重新加载'),
-                  ),
+              if (loaded) ...[
+                const SizedBox(height: 7),
+                FyButton(
+                  '重新加载',
+                  kind: FyButtonKind.ghost,
+                  icon: Icons.refresh_rounded,
+                  expand: true,
+                  onPressed: disabled
+                      ? null
+                      : () => chat.loadModelById(spec.id),
                 ),
+              ],
             ] else
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: disabled ? null : onDownload,
-                  icon: const Icon(Icons.download_rounded, size: 19),
-                  label: Text(
-                    spec.multimodal
-                        ? '下载 ${spec.name.split(' · ').first}（${spec.sizeLabel}）'
-                        : '下载 ${spec.name}（${spec.sizeLabel}）',
-                  ),
-                ),
+              FyButton(
+                spec.multimodal
+                    ? '下载 ${spec.name.split(' · ').first}（${spec.sizeLabel}）'
+                    : '下载 ${spec.name}（${spec.sizeLabel}）',
+                icon: Icons.download_rounded,
+                expand: true,
+                onPressed: disabled ? null : onDownload,
               ),
             if (spec.multimodal) ...[
               const SizedBox(height: 8),
@@ -495,47 +423,20 @@ Future<void> _downloadSpec(
     await chat.downloadModel(spec.id);
     return;
   }
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('下载 Gemma 4 E2B 多模态？'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '下载会占用约 ${spec.sizeLabel} 存储空间（主模型 ${formatBytes(spec.files.first.bytes)} + 视觉投影器 ${formatBytes(spec.files.last.bytes)}），建议连接 Wi-Fi。',
-              style: FyType.body(13.5, color: FyColors.gray, height: 1.55),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              '• 建议 8 GB+ 内存的 arm64 手机（12 GB 更从容）\n'
-              '• 可用存储至少 4 GB，首次加载会久一些\n'
-              '• 下载支持断点续传，完成后校验 SHA-256 并自动加载\n'
-              '• 加载后可在聊天输入框左侧选图片，图片只在本机处理',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: FyColors.ink2,
-                height: 1.6,
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('取消'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text('下载（${spec.sizeLabel}）'),
-        ),
-      ],
-    ),
+  final confirmed = await showFyConfirm(
+    context,
+    title: '下载 Gemma 4 E2B 多模态？',
+    en: 'DOWNLOAD MULTIMODAL MODEL',
+    body:
+        '下载会占用约 ${spec.sizeLabel} 存储空间（主模型 ${formatBytes(spec.files.first.bytes)} + 视觉投影器 ${formatBytes(spec.files.last.bytes)}），建议连接 Wi-Fi。\n\n'
+        '建议 8 GB+ 内存的 arm64 手机（12 GB 更从容）\n'
+        '可用存储至少 4 GB，首次加载会久一些\n'
+        '下载支持断点续传，完成后校验 SHA-256 并自动加载\n'
+        '加载后可在聊天输入框左侧选图片，图片只在本机处理',
+    confirmText: '下载（${spec.sizeLabel}）',
+    cancelText: '取消',
   );
-  if (confirmed == true) {
+  if (confirmed) {
     await chat.downloadModel(spec.id);
   }
 }
@@ -545,27 +446,17 @@ Future<void> _deleteSpec(
   ChatController chat,
   LocalModelSpec spec,
 ) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('删除模型文件？'),
-      content: Text(
+  final confirmed = await showFyConfirm(
+    context,
+    title: '删除模型文件？',
+    en: 'DELETE MODEL FILES',
+    body:
         '将删除已下载的 ${spec.name}（约 ${spec.sizeLabel}）及未完成的下载文件，之后需要重新下载。课表和聊天设置不受影响。',
-        style: FyType.body(14, color: FyColors.gray, height: 1.5),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('取消'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('删除'),
-        ),
-      ],
-    ),
+    confirmText: '删除',
+    cancelText: '取消',
+    danger: true,
   );
-  if (confirmed == true) {
+  if (confirmed) {
     await chat.deleteModelFiles(spec.id);
   }
 }
@@ -577,16 +468,24 @@ Future<void> _pickLocalGguf(BuildContext context, ChatController chat) async {
     if (path == null) return;
     if (!path.toLowerCase().endsWith('.gguf')) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('请选择 .gguf 格式的模型文件')));
+        showFyToast(
+          context,
+          '请选择 .gguf 格式的模型文件',
+          tone: FyTone.danger,
+          bottomOffset: 96,
+        );
       }
       return;
     }
     await chat.importModelFromPath(path);
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('无法打开文件选择器：$e')));
+      showFyToast(
+        context,
+        '无法打开文件选择器：$e',
+        tone: FyTone.danger,
+        bottomOffset: 96,
+      );
     }
   }
 }

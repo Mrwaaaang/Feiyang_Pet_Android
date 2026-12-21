@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
+import 'fy/fy.dart';
 
-/// 深色面板卡片：统一圆角、细边和轻微层级。
+/// 面板：静态块为直角细线面板；可点的块用对角双切角 + 按下左缘色条擦入。
 class FyCard extends StatelessWidget {
   const FyCard({
     super.key,
@@ -12,6 +15,8 @@ class FyCard extends StatelessWidget {
     this.color,
     this.borderColor,
     this.radius = 18,
+    this.cut = false,
+    this.accentEdge = false,
   });
 
   final Widget child;
@@ -19,86 +24,197 @@ class FyCard extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? color;
   final Color? borderColor;
+
+  /// 兼容旧调用；fy-ui 不使用圆角。
   final double radius;
+
+  /// 大块重点容器左上大切角 22。
+  final bool cut;
+
+  /// 左侧 3px 强调边（当前块 / 重点）。
+  final bool accentEdge;
 
   @override
   Widget build(BuildContext context) {
-    final decoration = BoxDecoration(
-      color: color ?? FyColors.panel,
-      borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: borderColor ?? FyColors.rule),
-    );
-    final content = Padding(padding: padding, child: child);
+    final bg = color ?? FyColors.panel;
+    final line = borderColor ?? FyColors.rule;
     if (onTap == null) {
-      return DecoratedBox(decoration: decoration, child: content);
+      if (cut) {
+        final shape = FyCutBorder(
+          topLeft: Fy.cutLarge,
+          side: BorderSide(color: line),
+        );
+        return ClipPath(
+          clipper: ShapeBorderClipper(shape: shape),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(color: bg, shape: shape),
+                ),
+              ),
+              if (accentEdge)
+                const Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 3,
+                  child: ColoredBox(color: FyColors.accent),
+                ),
+              Padding(
+                padding: padding.add(EdgeInsets.only(left: accentEdge ? 3 : 0)),
+                child: child,
+              ),
+            ],
+          ),
+        );
+      }
+      return Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          color: bg,
+          border: Border(
+            top: BorderSide(color: line),
+            right: BorderSide(color: line),
+            bottom: BorderSide(color: line),
+            left: BorderSide(
+              color: accentEdge ? FyColors.accent : line,
+              width: accentEdge ? 3 : 1,
+            ),
+          ),
+        ),
+        child: child,
+      );
     }
-    return Material(
-      color: Colors.transparent,
-      child: Ink(
-        decoration: decoration,
+    return _FyTapSurface(
+      onTap: onTap!,
+      padding: padding,
+      background: bg,
+      borderColor: line,
+      accentEdge: accentEdge,
+      child: child,
+    );
+  }
+}
+
+class _FyTapSurface extends StatefulWidget {
+  const _FyTapSurface({
+    required this.onTap,
+    required this.padding,
+    required this.background,
+    required this.borderColor,
+    required this.accentEdge,
+    required this.child,
+  });
+
+  final VoidCallback onTap;
+  final EdgeInsetsGeometry padding;
+  final Color background;
+  final Color borderColor;
+  final bool accentEdge;
+  final Widget child;
+
+  @override
+  State<_FyTapSurface> createState() => _FyTapSurfaceState();
+}
+
+class _FyTapSurfaceState extends State<_FyTapSurface> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = FyCutBorder.click(
+      side: BorderSide(color: widget.borderColor),
+    );
+    final duration = Fy.d(context, Fy.row);
+    return ClipPath(
+      clipper: ShapeBorderClipper(shape: shape),
+      child: Material(
+        color: widget.background,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(radius),
-          child: content,
+          onTap: widget.onTap,
+          onHighlightChanged: (value) {
+            if (_pressed != value) setState(() => _pressed = value);
+          },
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Align(
+                    alignment: Alignment.centerLeft,
+                    child: AnimatedContainer(
+                      duration: duration,
+                      curve: Fy.snap,
+                      width: 3,
+                      height: _pressed || widget.accentEdge
+                          ? constraints.maxHeight
+                          : 0,
+                      color: FyColors.accent,
+                    ),
+                  ),
+                ),
+              ),
+              AnimatedPadding(
+                duration: duration,
+                curve: Fy.snap,
+                padding: widget.padding.add(
+                  EdgeInsets.only(left: _pressed ? 6 : 0),
+                ),
+                child: widget.child,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
+/// 分区标题：细线 + 英文眉标（// SCHEDULE）+ 粗中文。
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
     required this.title,
-    this.caption,
+    this.en = 'SECTION',
     this.trailing,
+    this.first = false,
   });
 
   final String title;
-  final String? caption;
+
+  /// 英文眉标，是中文标题的直译（SCHEDULE / FOCUS / CHAT）。
+  final String en;
   final Widget? trailing;
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10, top: 4),
+    return Container(
+      padding: EdgeInsets.only(top: first ? 0 : 16, bottom: 10),
+      decoration: BoxDecoration(
+        border: first
+            ? null
+            : const Border(top: BorderSide(color: FyColors.rule)),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 4,
-            height: 16,
-            decoration: BoxDecoration(
-              color: FyColors.accent,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 8),
+          FyEyebrow(en, slash: true),
+          const SizedBox(width: 9),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: FyType.body(
-                    16,
-                    color: FyColors.ink,
-                    weight: FontWeight.w700,
-                  ),
-                ),
-                if (caption != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      caption!,
-                      style: FyType.body(
-                        11.5,
-                        color: FyColors.dim,
-                        height: 1.35,
-                      ),
-                    ),
-                  ),
-              ],
+            child: Text(
+              title,
+              style: FyType.body(
+                15,
+                color: FyColors.ink,
+                weight: FontWeight.w700,
+                height: 1.3,
+              ),
             ),
           ),
           ?trailing,
@@ -108,6 +224,7 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
+/// 状态标签：直角细框 + 等宽小字；红色只做当前/重点的实心填充。
 class FyPill extends StatelessWidget {
   const FyPill({
     super.key,
@@ -126,26 +243,30 @@ class FyPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final filled = color == FyColors.accent && background == FyColors.accent;
+    final tone = filled ? FyColors.onAccent : color;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(999),
+        color: filled ? FyColors.accent : FyColors.panel2,
+        border: filled
+            ? null
+            : Border.all(color: color.withValues(alpha: 0.45)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: fontSize + 2, color: color),
+            Icon(icon, size: fontSize + 1, color: tone),
             const SizedBox(width: 4),
           ],
           Text(
             label,
-            style: TextStyle(
-              fontSize: fontSize,
-              color: color,
-              fontWeight: FontWeight.w600,
-              height: 1.15,
+            style: FyType.mono(
+              fontSize,
+              color: tone,
+              weight: FontWeight.w500,
+              height: 1.25,
             ),
           ),
         ],
@@ -176,7 +297,7 @@ class MascotImage extends StatelessWidget {
   }
 }
 
-/// 带小标题的页面滚动骨架。
+/// 页面滚动骨架：眉标 + 粗中文标题 + 分块入场（FyIn，60ms 错开，上限 4 档）。
 class FyPageBody extends StatelessWidget {
   const FyPageBody({
     super.key,
@@ -203,50 +324,39 @@ class FyPageBody extends StatelessWidget {
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
-      padding: EdgeInsets.fromLTRB(18, top + 16, 18, bottomPadding),
+      padding: EdgeInsets.fromLTRB(
+        Fy.pagePad,
+        top + 8,
+        Fy.pagePad,
+        bottomPadding,
+      ),
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
+        FyIn(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: FyPair(
+                    (subtitle ?? 'PAGE').toUpperCase(),
                     title,
-                    style: FyType.display(
-                      26,
-                      color: FyColors.ink,
-                      weight: FontWeight.w700,
-                      height: 1.1,
-                    ),
+                    size: 24,
                   ),
-                  if (subtitle != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        subtitle!,
-                        style: FyType.mono(
-                          10.5,
-                          color: FyColors.dim,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+                ),
+                ?trailing,
+              ],
             ),
-            ?trailing,
-          ],
+          ),
         ),
-        const SizedBox(height: 18),
-        ...children,
+        for (var i = 0; i < children.length; i++)
+          FyIn(index: math.min(i + 1, 4), child: children[i]),
       ],
     );
   }
 }
 
-/// 小号图标按钮（圆角面板底）。
+/// 44px 触控图标按钮（fy 的无外框按下变灰，带 Tooltip / Semantics）。
 class FyIconAction extends StatelessWidget {
   const FyIconAction({
     super.key,
@@ -261,22 +371,19 @@ class FyIconAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: onPressed,
-      tooltip: tooltip,
-      style: IconButton.styleFrom(
-        backgroundColor: FyColors.panel,
-        side: const BorderSide(color: FyColors.rule),
-        minimumSize: const Size(42, 42),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        foregroundColor: onPressed == null ? FyColors.dim : FyColors.ink2,
+    return Tooltip(
+      message: tooltip,
+      child: FyIconButton(
+        icon: icon,
+        onTap: onPressed,
+        label: tooltip,
+        size: 20,
       ),
-      icon: Icon(icon, size: 20),
     );
   }
 }
 
-/// 通用空状态小卡片。
+/// 通用空状态：斜线纹框 + 一句完整的话 + 可选下一步。
 class FyEmptyState extends StatelessWidget {
   const FyEmptyState({
     super.key,
@@ -293,40 +400,13 @@ class FyEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: FyColors.accentSoft,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(icon, color: FyColors.accentWarm, size: 26),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: FyType.body(
-                15,
-                color: FyColors.ink,
-                weight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              description,
-              textAlign: TextAlign.center,
-              style: FyType.body(12.5, color: FyColors.dim, height: 1.55),
-            ),
-            if (action != null) ...[const SizedBox(height: 14), action!],
-          ],
-        ),
+    return FyEmpty(
+      title,
+      subtitle: description,
+      action: action,
+      mascot: Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Icon(icon, color: FyColors.dim, size: 26),
       ),
     );
   }
