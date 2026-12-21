@@ -51,8 +51,8 @@ void main() {
       expect(available, isTrue);
       expect(controller.phase, UpdatePhase.available);
       final manifest = controller.latest!;
-      expect(manifest.version, '1.3.5');
-      expect(manifest.build, 9);
+      expect(manifest.version, '1.3.6');
+      expect(manifest.build, 10);
       expect(manifest.packageSize, 106001172);
       expect(
         manifest.packageSha256,

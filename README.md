@@ -31,6 +31,13 @@
 
 > 截图由 Flutter golden 在 390×844 手机视口渲染（测试环境用微软雅黑替代 Android 系统中文字体，真机使用系统字体）；多模态聊天的图片与回答是真实主机模型测试内容的界面还原，用于展示布局与配色。所有截图均为 fy-ui 工业风主题。
 
+## v1.3.6 多模态图片输入前自动转换 HEIC/HEIF
+
+- **支持苹果高效格式 HEIC/HEIF**：选取图片后、送入 Gemma 4 E2B 多模态模型前，先由 Android 原生 `ImageDecoder`（Android 9+，低版本回退 `BitmapFactory`）把 HEIC/HEIF 解码并重新编码为 JPEG；随后沿用既有缩放/旋转/质量 86 流程，最长边 ≤1280。模型始终只收到 JPEG 字节，不再因为 HEIC 报「无法识别图片」。
+- 纯 Dart `image` 包无法解码 HEIC，因此新增 `lib/heic_converter.dart` 与 `MainActivity.kt` 的 `com.mrwaaaang.feiyang_pet_android/heic` 原生通道（`convertToJpeg`）；自动按扩展名 `.heic/.heif` 或 `ftyp` 品牌 `heic/heix/hevc/hevx/heim/heis/hevm/hevs/mif1/msf1` 识别，普通 JPG/PNG/WebP 直接走原流程不额外转换。
+- 设备没有 HEIC 解码能力时给出可读提示，不崩溃；文件仍可正常选择（系统图片选择器 `image/*`）。
+- 验证：`flutter analyze --no-pub` 零问题；`flutter test --no-pub` **52 项通过 + 3 项真实环境联调跳过**（新增 `heic_converter_test.dart` 2 项：HEIC 扩展名/ftyp 识别、无原生通道时可读降级）；release APK 构建成功（含 Kotlin 原生通道编译）。v1.3.6+10 APK：`106,394,528` 字节，SHA-256 `2dc0221e63ff99b5140370c787ef3458731bda87f1afa3aa7b212a392a4e80b6`。
+
 ## v1.3.5 联网搜索开关直接放进聊天主界面
 
 - **主界面直接开关**：对话输入区上方新增 `FySwitch` 开关与状态文案「联网搜索已开启 · 自动选择提供方 / 已关闭 · 纯本地回答」，点一下立即开/关并保存本机，不再需要打开独立页面或设置面板；聊天页标题下保留只读的搜索状态（正在搜索/已联网搜索/错误/已关闭）。
@@ -186,9 +193,9 @@
 
 ## 下载与安装
 
-- **直接下载 APK（v1.3.5，主界面直接联网搜索开关，101.5 MB）**：[FeiyangPet-Android-v1.3.5.apk](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/download/v1.3.5/FeiyangPet-Android-v1.3.5.apk)
-- **SHA-256**：`1fbb414f251f0198ad89cd2d0b7793bba32bc7059c20af42e09472c5a6bf4ea3`
-- 历史版本：[v1.3.4（手机聊天联网搜索）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.4)、[v1.3.3（课表按结课时间）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.3)、[v1.3.2（动效回归）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.2)、[v1.3.1（动效稳定性）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.1)、[v1.3.0（fy-ui 界面与动效）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.0)、[v1.2.0（Gemma 4 E2B 多模态）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.2.0)、[v1.1.0（更新服务器与课表导入）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.1.0)、[v1.0.0](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.0.0)。
+- **直接下载 APK（v1.3.6，HEIC/HEIF 输入前自动转换，101.5 MB）**：[FeiyangPet-Android-v1.3.6.apk](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/download/v1.3.6/FeiyangPet-Android-v1.3.6.apk)
+- **SHA-256**：`2dc0221e63ff99b5140370c787ef3458731bda87f1afa3aa7b212a392a4e80b6`
+- 历史版本：[v1.3.5（主界面联网搜索开关）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.5)、[v1.3.4（手机聊天联网搜索）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.4)、[v1.3.3（课表按结课时间）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.3)、[v1.3.2（动效回归）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.2)、[v1.3.1（动效稳定性）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.1)、[v1.3.0（fy-ui 界面与动效）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.0)、[v1.2.0（Gemma 4 E2B 多模态）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.2.0)、[v1.1.0（更新服务器与课表导入）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.1.0)、[v1.0.0](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.0.0)。
 - GitHub Releases 提供 release APK（debug keystore 签名，仅用于个人侧载；上架商店前请自行替换正式签名）。
 - 要求 **Android 8.0（API 26）及以上，arm64-v8a 真机或 x86_64 模拟器**；APK 只包含 arm64-v8a / x86_64 两套 llama.cpp 原生运行时，不支持 32 位 ARM；**不包含任何模型权重**。
 - 首次使用 →「聊天」→「下载 Gemma 3 1B（769 MB）」或「高性能手机：Gemma 4 E2B 多模态」→ 下载后自动加载；也可以导入已有 GGUF。加载 E2B 后输入框左侧会出现选图按钮。

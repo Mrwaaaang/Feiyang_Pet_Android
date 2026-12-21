@@ -350,7 +350,7 @@ class ChatController extends ChangeNotifier {
     _error = null;
     _notify();
     try {
-      final prepared = await prepareChatImage(raw);
+      final prepared = await prepareChatImage(raw, name: name);
       _pendingImageBytes = prepared.bytes;
       _pendingImageName = name ?? '图片';
       _pendingImageWidth = prepared.width;
