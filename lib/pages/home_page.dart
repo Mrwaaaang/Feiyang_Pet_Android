@@ -49,100 +49,88 @@ class HomePage extends StatelessWidget {
             ),
           ),
           children: [
-            FyPower(
-              index: 0,
-              child: _HeroPanel(focus: focus, now: now, chat: chat),
-            ),
+            _HeroPanel(focus: focus, now: now, chat: chat),
             const SizedBox(height: 14),
-            FyPower(
-              index: 1,
-              child: FyPanel(
-                padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: _Metric(
-                        value: '${focus.todayRounds}',
-                        label: '今日专注 · 轮',
-                        unit: '轮',
-                      ),
+            FyPanel(
+              padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: _Metric(
+                      value: '${focus.todayRounds}',
+                      label: '今日专注 · 轮',
+                      unit: '轮',
                     ),
-                    Container(width: 1, height: 42, color: FyColors.rule),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: _Metric(
-                        value: '$minutes',
-                        label: '专注时长 · 分钟',
-                        unit: '分钟',
-                      ),
+                  ),
+                  Container(width: 1, height: 42, color: FyColors.rule),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: _Metric(
+                      value: '$minutes',
+                      label: '专注时长 · 分钟',
+                      unit: '分钟',
                     ),
-                    Container(width: 1, height: 42, color: FyColors.rule),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: _Metric(
-                        value: '${todayCourses.length}',
-                        label: '今日课程 · 门',
-                        unit: '门',
-                      ),
+                  ),
+                  Container(width: 1, height: 42, color: FyColors.rule),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: _Metric(
+                      value: '${todayCourses.length}',
+                      label: '今日课程 · 门',
+                      unit: '门',
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
-            FyIn(
-              index: 2,
-              child: FyPressRow(
-                onTap: () => onNavigate(3),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 11,
-                ),
-                child: Row(
-                  children: [
-                    Container(width: 4, height: 34, color: FyColors.info),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          FyEyebrow(
-                            'NEXT CLASS',
-                            slash: true,
-                            color: FyColors.dim,
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            _nextCourseTitle(now),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: FyType.body(
-                              15,
-                              color: FyColors.ink,
-                              weight: FontWeight.w700,
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      flex: 0,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 150),
-                        child: Text(
-                          _nextCourseDetail(now),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: FyType.mono(10.5, color: FyColors.dim),
+            FyPressRow(
+              onTap: () => onNavigate(3),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              child: Row(
+                children: [
+                  Container(width: 4, height: 34, color: FyColors.info),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        FyEyebrow(
+                          'NEXT CLASS',
+                          slash: true,
+                          color: FyColors.dim,
                         ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _nextCourseTitle(now),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: FyType.body(
+                            15,
+                            color: FyColors.ink,
+                            weight: FontWeight.w700,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    flex: 0,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 150),
+                      child: Text(
+                        _nextCourseDetail(now),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.right,
+                        style: FyType.mono(10.5, color: FyColors.dim),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 8),
@@ -486,21 +474,18 @@ class _TodayCourses extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < courses.length; i++)
-            FyCome(
-              index: i,
-              child: _CourseRow(
-                course: courses[i],
-                color:
-                    _courseColors[courses[i].colorIndex % _courseColors.length],
-                ended:
-                    sectionEndMinutes(courses[i].endSection) <= currentMinutes,
-                ongoing:
-                    sectionStartMinutes(courses[i].startSection) <=
-                        currentMinutes &&
-                    sectionEndMinutes(courses[i].endSection) > currentMinutes,
-                onTap: onOpen,
-                first: i == 0,
-              ),
+            _CourseRow(
+              key: ValueKey('home-course-${courses[i].id}'),
+              course: courses[i],
+              color:
+                  _courseColors[courses[i].colorIndex % _courseColors.length],
+              ended: sectionEndMinutes(courses[i].endSection) <= currentMinutes,
+              ongoing:
+                  sectionStartMinutes(courses[i].startSection) <=
+                      currentMinutes &&
+                  sectionEndMinutes(courses[i].endSection) > currentMinutes,
+              onTap: onOpen,
+              first: i == 0,
             ),
         ],
       ),
@@ -510,6 +495,7 @@ class _TodayCourses extends StatelessWidget {
 
 class _CourseRow extends StatelessWidget {
   const _CourseRow({
+    super.key,
     required this.course,
     required this.color,
     required this.ended,

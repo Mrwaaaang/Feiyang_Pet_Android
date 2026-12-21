@@ -4,6 +4,7 @@ import 'package:feiyang_pet_android/app_theme.dart';
 import 'package:feiyang_pet_android/controllers/chat_controller.dart';
 import 'package:feiyang_pet_android/controllers/focus_controller.dart';
 import 'package:feiyang_pet_android/controllers/schedule_controller.dart';
+import 'package:feiyang_pet_android/fy/fy.dart';
 import 'package:feiyang_pet_android/main.dart';
 import 'package:feiyang_pet_android/pages/chat_page.dart';
 import 'package:feiyang_pet_android/pages/focus_page.dart';
@@ -67,7 +68,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('软件更新'), findsOneWidget);
-    expect(find.text('当前 v1.3.0（build 4）'), findsOneWidget);
+    expect(find.text('当前 v1.3.1（build 5）'), findsOneWidget);
     expect(find.text('与桌面版同地址'), findsOneWidget);
     expect(find.textContaining('feiyangup.misakamikoto.com.cn'), findsWidgets);
     expect(find.text('检查更新'), findsOneWidget);
@@ -139,6 +140,46 @@ void main() {
     expect(find.text('添加'), findsOneWidget);
     await tester.tap(find.text('二').first);
     await tester.pump();
+    expect(find.text('计算机程序设计'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('切换底部标签不重建页面：课表选中星期在切换后仍然保留', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const FeiyangMobileApp());
+    await tester.pump();
+    for (var i = 0; i < 30; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+      if (find.text('飞扬娘').evaluate().isNotEmpty) break;
+    }
+    await tester.pump(const Duration(milliseconds: 1000));
+    final tabs = find.byType(FyTabBar);
+    Finder tab(String label) =>
+        find.descendant(of: tabs, matching: find.text(label));
+
+    await tester.tap(tab('课表'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.takeException(), isNull, reason: '切换到课表后');
+    await tester.tap(find.text('二').first);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('计算机程序设计'), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: '切换到周二后');
+
+    await tester.tap(tab('今日'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.takeException(), isNull, reason: '切换到今日后');
+    await tester.tap(tab('课表'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.takeException(), isNull, reason: '切回课表后');
+    // 修复前标签切换会把整棵 IndexedStack 重建，课表回到今天（周一），
+    // 周二课程消失；修复后 SchedulePage 的 _weekday 保持为 2。
     expect(find.text('计算机程序设计'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

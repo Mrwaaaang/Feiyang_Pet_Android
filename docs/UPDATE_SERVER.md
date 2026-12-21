@@ -117,6 +117,14 @@ Android 客户端校验：
   - 公网 Range 验证：HTTP 206，`bytes 0-15/2841481184` 与 `bytes 0-15/557368096`，前四字节 `GGUF`。
 - 更新服务器 exe 保持 v1.0.1；数据目录 `data/update/android/stable.json` 与 `data/files/update/android/FeiyangPet-Android-v1.2.0.apk` 更新，Windows 数据不动。
 
+### v1.3.1（动效稳定性修复）
+
+- Android 清单 `version 1.3.1 / build 5`，6 条说明；APK 大小 `106,001,172` 字节，SHA-256
+  `60da6134629e8b5ed130181ee19e1d953c1677112198494d6b0bc453474b31b9`；
+  文件 `/files/update/android/FeiyangPet-Android-v1.3.1.apk`。
+- 本版只改 Flutter 动效与少量布局健壮性：FyReveal 到位不切树、底部标签切换不重建页面、滑块/按压条/按钮只用 Transform 与裁切、选择器文字颜色同步过渡、FySection 可换行防溢出。模型、DLC、Windows 更新数据均未改。
+- 部署后公网 `health.updateAndroid` 已为 `1.3.1/5`；`UpdateController` 真实联调（验签 → 下载 405 次进度事件、约 32 秒 → SHA-256 → 安装器桩）通过。
+
 ### v1.3.0（fy-ui 飞扬工业风界面 + Flutter 动效）
 
 - Android 清单 `version 1.3.0 / build 4`，6 条说明；APK 大小 `106,001,172` 字节，SHA-256

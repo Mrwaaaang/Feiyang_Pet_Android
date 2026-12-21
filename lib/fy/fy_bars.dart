@@ -111,29 +111,38 @@ class FyTabBar extends StatelessWidget {
               },
               itemBuilder: (context, i) {
                 final on = i == current;
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      items[i].en.toUpperCase(),
-                      style: FyDesignType.disp(
-                        9,
-                        weight: 600,
-                        spacing: .14,
-                        color: on ? c.onAccent : c.dim,
-                        height: 1.2,
+                // 标签文字与红块同步过渡（280ms），避免切页瞬间白字先闪出来。
+                return TweenAnimationBuilder<double>(
+                  tween: Tween<double>(
+                    begin: on ? 1.0 : 0.0,
+                    end: on ? 1.0 : 0.0,
+                  ),
+                  duration: Fy.d(context, Fy.wipe),
+                  curve: Fy.ease,
+                  builder: (context, v, _) => Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        items[i].en.toUpperCase(),
+                        style: FyDesignType.disp(
+                          9,
+                          weight: 600,
+                          spacing: .14,
+                          color: Color.lerp(c.dim, c.onAccent, v),
+                          height: 1.2,
+                        ),
                       ),
-                    ),
-                    Text(
-                      items[i].zh,
-                      style: FyDesignType.disp(
-                        14,
-                        weight: on ? 700 : 500,
-                        color: on ? c.onAccent : c.ink,
-                        height: 1.2,
+                      Text(
+                        items[i].zh,
+                        style: FyDesignType.disp(
+                          14,
+                          weight: 500 + 200 * v,
+                          color: Color.lerp(c.ink, c.onAccent, v),
+                          height: 1.2,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 );
               },
             ),

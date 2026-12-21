@@ -196,10 +196,9 @@ class _FyButtonState extends State<FyButton> with TickerProviderStateMixin {
                     ),
                   ),
                 Positioned.fill(
-                  child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: t,
-                    heightFactor: 1,
+                  // 用裁切而不是 widthFactor：擦入过程不改布局，只重绘合成层。
+                  child: ClipRect(
+                    clipper: t >= 1 ? null : FyFractionClipper(t),
                     child: ColoredBox(color: activeFill),
                   ),
                 ),

@@ -163,37 +163,57 @@ class _SchedulePageState extends State<SchedulePage> {
                     final day = i + 1;
                     final on = day == _weekday;
                     final today = now.weekday == day;
-                    return Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          kWeekdayShort[i],
-                          style: FyType.body(
-                            11,
-                            color: on ? FyColors.onAccent : FyColors.gray,
-                            weight: FontWeight.w600,
+                    return TweenAnimationBuilder<double>(
+                      tween: Tween<double>(
+                        begin: on ? 1.0 : 0.0,
+                        end: on ? 1.0 : 0.0,
+                      ),
+                      duration: Fy.d(context, Fy.wipe),
+                      curve: Fy.ease,
+                      builder: (context, v, _) => Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            kWeekdayShort[i],
+                            style: FyType.body(
+                              11,
+                              color: Color.lerp(
+                                FyColors.gray,
+                                FyColors.onAccent,
+                                v,
+                              )!,
+                              weight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${monday.add(Duration(days: i)).day}',
-                          style: FyType.display(
-                            17,
-                            color: on ? FyColors.onAccent : FyColors.ink,
-                            weight: FontWeight.w700,
-                            height: 1.05,
+                          const SizedBox(height: 2),
+                          Text(
+                            '${monday.add(Duration(days: i)).day}',
+                            style: FyType.display(
+                              17,
+                              color: Color.lerp(
+                                FyColors.ink,
+                                FyColors.onAccent,
+                                v,
+                              )!,
+                              weight: FontWeight.w700,
+                              height: 1.05,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          today ? 'TODAY' : ' ',
-                          style: FyType.mono(
-                            6.5,
-                            color: on ? FyColors.onAccent : FyColors.accentInk,
-                            letterSpacing: 0.4,
+                          const SizedBox(height: 2),
+                          Text(
+                            today ? 'TODAY' : ' ',
+                            style: FyType.mono(
+                              6.5,
+                              color: Color.lerp(
+                                FyColors.accentInk,
+                                FyColors.onAccent,
+                                v,
+                              )!,
+                              letterSpacing: 0.4,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -220,37 +240,44 @@ class _SchedulePageState extends State<SchedulePage> {
               ],
             ),
             const SizedBox(height: 10),
-            if (courses.isEmpty)
-              FyEmpty(
-                '这一天还没有课',
-                subtitle: '点「添加」安排一门课程，或者享受没有课的自由时间。',
-                action: FyButton(
-                  '添加课程',
-                  kind: FyButtonKind.ghost,
-                  icon: Icons.add_rounded,
-                  onPressed: () => _openEditor(),
-                ),
-              )
-            else
-              for (var ci = 0; ci < courses.length; ci++) ...[
-                FyCome(
-                  index: ci,
-                  child: _CourseCard(
-                    course: courses[ci],
-                    color:
-                        _courseColors[courses[ci].colorIndex %
-                            _courseColors.length],
-                    ongoing:
-                        _weekday == now.weekday &&
-                        sectionStartMinutes(courses[ci].startSection) <=
-                            currentMinutes &&
-                        sectionEndMinutes(courses[ci].endSection) >
-                            currentMinutes,
-                    onTap: () => _openEditor(course: courses[ci]),
-                  ),
-                ),
-                const SizedBox(height: 9),
-              ],
+            FyDrive(
+              key: ValueKey(
+                'day-$_weekday-${courses.map((course) => course.id).join(',')}',
+              ),
+              child: courses.isEmpty
+                  ? FyEmpty(
+                      '这一天还没有课',
+                      subtitle: '点「添加」安排一门课程，或者享受没有课的自由时间。',
+                      action: FyButton(
+                        '添加课程',
+                        kind: FyButtonKind.ghost,
+                        icon: Icons.add_rounded,
+                        onPressed: () => _openEditor(),
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        for (var ci = 0; ci < courses.length; ci++) ...[
+                          _CourseCard(
+                            key: ValueKey('course-${courses[ci].id}'),
+                            course: courses[ci],
+                            color:
+                                _courseColors[courses[ci].colorIndex %
+                                    _courseColors.length],
+                            ongoing:
+                                _weekday == now.weekday &&
+                                sectionStartMinutes(courses[ci].startSection) <=
+                                    currentMinutes &&
+                                sectionEndMinutes(courses[ci].endSection) >
+                                    currentMinutes,
+                            onTap: () => _openEditor(course: courses[ci]),
+                          ),
+                          if (ci != courses.length - 1)
+                            const SizedBox(height: 9),
+                        ],
+                      ],
+                    ),
+            ),
             const SizedBox(height: 8),
             const FyNotice(
               '首次打开预置了一份示例课表，点课程可编辑或删除。节次时间：上午 08:00 开始，下午 14:00 开始，晚上 19:00 开始；数据只保存在本机。',
@@ -274,6 +301,7 @@ class _SchedulePageState extends State<SchedulePage> {
 
 class _CourseCard extends StatelessWidget {
   const _CourseCard({
+    super.key,
     required this.course,
     required this.color,
     required this.ongoing,
@@ -576,13 +604,25 @@ class _CourseEditorState extends State<_CourseEditor> {
                   onSelect: (i) => setState(() => _weekday = i + 1),
                   itemBuilder: (context, i) {
                     final on = _weekday == i + 1;
-                    return Center(
-                      child: Text(
-                        kWeekdayShort[i],
-                        style: FyType.body(
-                          12.5,
-                          color: on ? FyColors.onAccent : FyColors.ink2,
-                          weight: FontWeight.w700,
+                    return TweenAnimationBuilder<double>(
+                      tween: Tween<double>(
+                        begin: on ? 1.0 : 0.0,
+                        end: on ? 1.0 : 0.0,
+                      ),
+                      duration: Fy.d(context, Fy.wipe),
+                      curve: Fy.ease,
+                      builder: (context, v, _) => Center(
+                        child: Text(
+                          kWeekdayShort[i],
+                          style: FyType.body(
+                            12.5,
+                            color: Color.lerp(
+                              FyColors.ink2,
+                              FyColors.onAccent,
+                              v,
+                            )!,
+                            weight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     );

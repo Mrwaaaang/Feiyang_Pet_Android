@@ -127,6 +127,7 @@ class _FyTapSurfaceState extends State<_FyTapSurface> {
       side: BorderSide(color: widget.borderColor),
     );
     final duration = Fy.d(context, Fy.row);
+    final barOn = _pressed || widget.accentEdge;
     return ClipPath(
       clipper: ShapeBorderClipper(shape: shape),
       child: Material(
@@ -144,28 +145,40 @@ class _FyTapSurfaceState extends State<_FyTapSurface> {
           child: Stack(
             children: [
               Positioned.fill(
-                child: LayoutBuilder(
-                  builder: (context, constraints) => Align(
+                child: IgnorePointer(
+                  child: Align(
                     alignment: Alignment.centerLeft,
-                    child: AnimatedContainer(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(
+                        begin: barOn ? 1.0 : 0.0,
+                        end: barOn ? 1.0 : 0.0,
+                      ),
                       duration: duration,
                       curve: Fy.snap,
-                      width: 3,
-                      height: _pressed || widget.accentEdge
-                          ? constraints.maxHeight
-                          : 0,
-                      color: FyColors.accent,
+                      builder: (context, v, child) => Transform.scale(
+                        scaleY: v,
+                        alignment: Alignment.centerLeft,
+                        child: child,
+                      ),
+                      child: const SizedBox(
+                        width: 3,
+                        height: double.infinity,
+                        child: ColoredBox(color: FyColors.accent),
+                      ),
                     ),
                   ),
                 ),
               ),
-              AnimatedPadding(
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(
+                  begin: _pressed ? 6.0 : 0.0,
+                  end: _pressed ? 6.0 : 0.0,
+                ),
                 duration: duration,
                 curve: Fy.snap,
-                padding: widget.padding.add(
-                  EdgeInsets.only(left: _pressed ? 6 : 0),
-                ),
-                child: widget.child,
+                builder: (context, dx, child) =>
+                    Transform.translate(offset: Offset(dx, 0), child: child),
+                child: Padding(padding: widget.padding, child: widget.child),
               ),
             ],
           ),

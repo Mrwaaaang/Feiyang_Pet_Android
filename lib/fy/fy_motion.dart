@@ -76,22 +76,22 @@ class _FyRevealState extends State<FyReveal>
     final curve = _curve;
     // 减少动效时没有动画：从第一次构建起就原样透传
     if (curve == null) return widget.child;
-    // 树形从头到尾保持不变，AnimatedBuilder 播完后原样透传 child。
-    // 不能播完就换成 widget.child：两种结构不一样，父级下一次重建时
-    // 子树会被整个重建，带状态的子组件（输入框、正在播的动画）全部重置。
+    // 树形从头到尾保持不变：哪怕动画已经到位，也保留同一层
+    // ClipRect → Transform → Opacity。不要在本分支换成 `return child`：
+    // 那会在最后一帧换掉子树结构，导致图片、输入框、正在播的动画
+    // 重新挂载，肉眼就是一次闪烁。到位后只是把偏移归零、clipper 置空。
     return AnimatedBuilder(
       animation: curve,
       builder: (context, child) {
-        if (curve.isCompleted) return child!;
-        final t = curve.value;
+        final t = curve.value.clamp(0.0, 1.0).toDouble();
         final rest = 1 - t;
         return ClipRect(
-          clipper: FyFractionClipper(t, axis: widget.axis),
+          clipper: t >= 1 ? null : FyFractionClipper(t, axis: widget.axis),
           child: Transform.translate(
             offset: widget.axis == Axis.horizontal
                 ? Offset(-widget.slide * rest, 0)
                 : Offset(0, -widget.slide * rest),
-            child: Opacity(opacity: widget.fade ? t : 1, child: child),
+            child: widget.fade ? Opacity(opacity: t, child: child) : child!,
           ),
         );
       },

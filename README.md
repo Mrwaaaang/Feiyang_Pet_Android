@@ -31,6 +31,17 @@
 
 > 截图由 Flutter golden 在 390×844 手机视口渲染（测试环境用微软雅黑替代 Android 系统中文字体，真机使用系统字体）；多模态聊天的图片与回答是真实主机模型测试内容的界面还原，用于展示布局与配色。所有截图均为 fy-ui 工业风主题。
 
+## v1.3.1 动效稳定性：去掉“闪一下”
+
+- **根因一：入场动画收尾时切了组件树**。`FyReveal` 原本在动画完成的一帧从 `ClipRect → Transform → Opacity` 直接换成裸 `child`；Flutter 会把这棵子树重新挂载，里面的图片、输入框、`FySettle`、按钮状态都重新初始化一次，所以页面入场/消息气泡/待发图片刚播完时会“闪”一下。现在整段动画始终保留同一层结构，到位只把偏移归零、clipper 置空，**子树 State 不再被重建**（新增回归测试验证 State 对象与计数在播完后仍是同一个）。
+- **根因二：底部标签切换时页面被整体重建**。原来的 `FyDrive(key: ValueKey('tab-$_index'))` 每次切页都会换掉整棵 `IndexedStack`，聊天草稿、滚动位置、课表选中星期都会丢，切回时闪回初始状态。改为稳定的 `_FyTabStage`：同一棵 `IndexedStack` 始终复用、控制器只裁切画面；切页仍是 360ms mech 擦入，但**不重建任何页面**（新增测试：切换到周二课程→切走→切回，周二仍保留）。
+- **减少布局重排**：`FySlidingSelector` 从 `AnimatedPositioned(left/width)` 改为 `TweenAnimationBuilder` + `Transform.translate`（首帧不滑入）；`FyPressRow` 与可点 `FyCard` 的左缘色条 / 右移从 `AnimatedContainer(height)` / `AnimatedPadding` 改为 `Transform.scale` / `Transform.translate`；`FyButton` 擦入从 `widthFactor` 改为 `ClipRect` 裁切。动画过程只动裁切、位移、透明度和颜色，不再每帧触发布局。
+- **颜色不再先闪出来**：`FyTabBar`、`FySegmented`、课表 7 日选择器与课程编辑星期选择的文字颜色/字重随滑块 280ms `ease` 同步过渡，不会在红块还没到之前就突然变白字。
+- **去掉嵌套重复入场**：今日页 hero/统计/下一节课与课表课程卡不再在 `FyPageBody` 的 `FyIn` 内再套一层 `FyIn/FyPower/FyCome`；课表课程列表改为按选中日 key 的单个 `FyDrive` wipe，行/卡片带 `ValueKey` 保留身份，不产生双裁切或错位复用。
+- **窄屏/大字号防溢出**：`FySection` 的眉标 + 中文标题改为可换行左组（`Expanded + Wrap`），右侧操作按钮固定在右，不再因为长英文眉标、系统大字号或替代字体把标题行挤到溢出。
+- 验证：`flutter analyze` 零问题；**39 项通过 + 3 项真实环境联调跳过**（`fy_ui_test.dart` 4 项、`app_widget_test.dart` 4 项）；重新渲染今日（连续两次帧对比一致）、周二课表、专注、模型面板确认无溢出且 `FySettle` 不重播、模型面板截图与 v1.3.0 哈希一致。
+- v1.3.1 APK：`106,001,172` 字节，SHA-256 `60da6134629e8b5ed130181ee19e1d953c1677112198494d6b0bc453474b31b9`。
+
 ## v1.3.0 新增：飞扬工业风界面 + Flutter 机械动效
 
 - **视觉系统整体换代**（不再像默认 Material 风格）
@@ -133,9 +144,9 @@
 
 ## 下载与安装
 
-- **直接下载 APK（v1.3.0，fy-ui 界面与动效，101.1 MB）**：[FeiyangPet-Android-v1.3.0.apk](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/download/v1.3.0/FeiyangPet-Android-v1.3.0.apk)
-- **SHA-256**：`b1bdc1a869166946c0685ba04df4df43a1c1a998b24a264c43960cd7124661f9`
-- 历史版本：[v1.2.0（Gemma 4 E2B 多模态）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.2.0)、[v1.1.0（更新服务器与课表导入）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.1.0)、[v1.0.0](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.0.0)。
+- **直接下载 APK（v1.3.1，动效稳定性优化，101.1 MB）**：[FeiyangPet-Android-v1.3.1.apk](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/download/v1.3.1/FeiyangPet-Android-v1.3.1.apk)
+- **SHA-256**：`60da6134629e8b5ed130181ee19e1d953c1677112198494d6b0bc453474b31b9`
+- 历史版本：[v1.3.0（fy-ui 界面与动效）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.0)、[v1.2.0（Gemma 4 E2B 多模态）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.2.0)、[v1.1.0（更新服务器与课表导入）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.1.0)、[v1.0.0](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.0.0)。
 - GitHub Releases 提供 release APK（debug keystore 签名，仅用于个人侧载；上架商店前请自行替换正式签名）。
 - 要求 **Android 8.0（API 26）及以上，arm64-v8a 真机或 x86_64 模拟器**；APK 只包含 arm64-v8a / x86_64 两套 llama.cpp 原生运行时，不支持 32 位 ARM；**不包含任何模型权重**。
 - 首次使用 →「聊天」→「下载 Gemma 3 1B（769 MB）」或「高性能手机：Gemma 4 E2B 多模态」→ 下载后自动加载；也可以导入已有 GGUF。加载 E2B 后输入框左侧会出现选图按钮。
@@ -188,24 +199,24 @@ lib/
 assets/                         应用图标、飞扬娘角色 WebP、字体
 docs/                           UPDATE_SERVER.md、screenshots/
 tool/publish_android_manifest.py  Ed25519 签名 Android 更新清单生成器
-test/                           37 项单元/Widget/在线服务 mock 测试 + 3 项可选真实环境联调
+test/                           39 项单元/Widget/在线服务 mock 测试 + 3 项可选真实环境联调
 ```
 
 ## 测试与验证
 
 - `flutter analyze --no-pub`：**No issues found**
-- `flutter test --no-pub`：**37 项通过 + 3 项真实环境联调按环境变量跳过**
-  - 原有 26 项：`app_logic_test`（3）、`app_widget_test`（3，含软件更新面板 v1.2.0）、`schedule_import_test`（4）、`schedule_online_service_test`（7，Mock HTTP）、`schedule_import_widget_test`（2）、`update_controller_test`（7）。
+- `flutter test --no-pub`：**39 项通过 + 3 项真实环境联调按环境变量跳过**
+  - 原有 26 项：`app_logic_test`（3）、`app_widget_test`（4，含软件更新面板 v1.3.1 与「切换底部标签保留课表选中星期」状态回归）、`schedule_import_test`（4）、`schedule_online_service_test`（7，Mock HTTP）、`schedule_import_widget_test`（2）、`update_controller_test`（7）。
   - `multimodal_test.dart`（6）：模型目录文件大小/SHA/URL 与两档字段；图片预处理（1400×900 → 1280 宽 JPEG、小图保持、拒绝无效/空图）；初始化与旧 `chat.modelPath` 迁移、E2B 需 mmproj 齐全；纯文字档拒绝图片、E2B 未加载提示；多文件 E2B 下载从 `.part` 的 `Range: bytes=1300-` 续传、双文件 SHA-256 通过、删除释放；下载内容哈希不符会清理文件并报错。
   - `multimodal_widget_test.dart`（2）：模型面板两端档位、下载前确认（3.17 GB / 8 GB+ / 断点续传说明）；多模态聊天图片消息气泡、待发送缩略图/移除、无文字仅图片发送。
-  - `fy_ui_test.dart`（3，v1.3.0）：`FyPalette` 深色语义色与 40px 方格 / 9px 切角 token；系统「减少动态效果」时 `FyIn` 直接透传终态、不保留裁切动画；`FyIn` 分块入场、`FyButton` 擦入点击、`FySegmented` 的 `FySlidingSelector` 280ms 滑块移动并落到终态。
+  - `fy_ui_test.dart`（4）：`FyPalette` 深色语义色与 40px 方格 / 9px 切角 token；系统「减少动态效果」时 `FyIn` 直接透传终态、不保留裁切动画；`FyIn` 分块入场、`FyButton` 擦入点击、`FySegmented` 的 `FySlidingSelector` 280ms `Transform` 位移并落到终态；**v1.3.1 新增** `FyIn/FyDrive` 到位后不重建子树、`_StateProbe` 的 State 对象与计数保持不变。
 - **真实 Gemma 4 E2B 多模态联调（Windows 主机，设置 `FEIYANG_TEST_MULTIMODAL_ROOT`）通过**：用同一套 `ChatController` + llamadart/llama.cpp CPU 运行时加载真实 Q4_0 主模型 + Q8_0 mmproj（3.1 秒）；对一张包含红圆、蓝方、绿条与文字 “APPLE 42” 的测试图提问，**5 次流式增量刷新、13.2 秒、73 tokens**，中文回答正确识别「红色圆形、蓝色方形、绿色横条、APPLE 42」；追问形状回答「圆、方和条状」；清空后仅发图片也能回答。
 - **真实 Gemma 3 1B 联调（Windows 主机，`FEIYANG_TEST_GGUF_PATH`）**：v1.2.0 回归通过——10 次流式增量、约 1.9 秒、58 tokens、多轮与停止/卸载正常。
-- **真实更新服务器联调（`FEIYANG_LIVE_UPDATE_TEST=1`）**：用 `UpdateController` 访问 `https://feiyangup.misakamikoto.com.cn`，v1.3.0/4 清单（106,001,172 字节、6 条说明）Ed25519 验签通过 → 完整下载 APK（**406 次进度更新**，约 17 秒）→ 核对大小/SHA-256 → 安装器桩收到文件路径；公网 `health.updateAndroid = 1.3.0/4`，Windows `update = 0.5.4/9` 保持不变。部署刚完成后的第一轮 Dart 下载遇到一次 CDN 连接提前关闭（`Connection closed while receiving data`），随后 `curl` 完整下载（23.4 秒，SHA-256 一致）与第二轮 `UpdateController` 联调均通过。
-- **APK 校验**：`aapt2 dump badging` 确认 `com.mrwaaaang.feiyang_pet_android` **v1.3.0（versionCode 4）**，权限仅 `INTERNET` + `REQUEST_INSTALL_PACKAGES`（及 Android 自动生成的动态接收器权限）；`native-code` 仅 `arm64-v8a` / `x86_64`，含两套 ggml/llama/llamadart 原生库与 `scu_ocr_lite` OCR 模型；`apksigner verify` 通过（debug keystore）；APK 106,001,172 bytes、SHA-256 `b1bdc1a869166946c0685ba04df4df43a1c1a998b24a264c43960cd7124661f9`。
-- **v1.3.0 界面验证**：Flutter golden 在 390×844 视口逐张检查今日（含滚动下半屏）、聊天空态、专注计时中、课表、我的、软件更新、模型管理（FySheet）、在线/JSON 导入面板、多模态聊天图片气泡共 11 张；全部页面/弹层无溢出异常（`tester.takeException()` 为空）。动效由 widget 测试与 golden 检查动画中/终态，真机动画帧率与手感未测。
+- **真实更新服务器联调（`FEIYANG_LIVE_UPDATE_TEST=1`）**：用 `UpdateController` 访问 `https://feiyangup.misakamikoto.com.cn`，v1.3.1/5 清单（106,001,172 字节、6 条说明）Ed25519 验签通过 → 完整下载 APK（**405 次进度更新**，约 32 秒）→ 核对大小/SHA-256 → 安装器桩收到文件路径；公网 `health.updateAndroid = 1.3.1/5`，Windows `update = 0.5.4/9` 保持不变。
+- **APK 校验**：`aapt2 dump badging` 确认 `com.mrwaaaang.feiyang_pet_android` **v1.3.1（versionCode 5）**，权限仅 `INTERNET` + `REQUEST_INSTALL_PACKAGES`（及 Android 自动生成的动态接收器权限）；`native-code` 仅 `arm64-v8a` / `x86_64`，含两套 ggml/llama/llamadart 原生库与 `scu_ocr_lite` OCR 模型；`apksigner verify` 通过（debug keystore）；APK 106,001,172 bytes、SHA-256 `60da6134629e8b5ed130181ee19e1d953c1677112198494d6b0bc453474b31b9`。
+- **界面验证**：v1.3.0 时 Flutter golden 在 390×844 逐张检查 11 张页面；v1.3.1 重新渲染今日（连续两帧一致）、周二课表、专注、模型面板（与 v1.3.0 截图哈希一致）确认结构优化未改变外观、无溢出异常（`tester.takeException()` 为空）。动效由 widget 测试与 golden 检查动画中/终态，真机动画帧率与手感未测。
 - **公网模型文件**：主模型 `Content-Range: bytes 0-15/2841481184`、mmproj `bytes 0-15/557368096`，均为 HTTP 206/`GGUF` 魔数，Range 可用于断点下载。
-- **验证边界**：构建机没有管理员权限启用 Android 模拟器加速，TCG 软件模式无法启动，因此未在 Android 真机/模拟器实际安装或运行 v1.3.0；界面用 Flutter golden 渲染检查。E2B 的加载/生成耗时是在 Windows 主机 CPU 上测得（v1.2.0 时 3.1 秒加载、13.2 秒/73 tokens），**手机的推理速度与内存压力尚未实测**，中低端手机不建议选择 E2B。在线教务只有移植的 Mock HTTP 测试，未用真实川大账号端到端登录。Gemma 4 原生支持音频/视频，但本应用目前只接入图片输入，不提供音频/视频上传 UI。
+- **验证边界**：构建机没有管理员权限启用 Android 模拟器加速，TCG 软件模式无法启动，因此未在 Android 真机/模拟器实际安装或运行 v1.3.1；界面用 Flutter golden 与 widget 测试渲染检查。E2B 的加载/生成耗时是在 Windows 主机 CPU 上测得（v1.2.0 时 3.1 秒加载、13.2 秒/73 tokens），**手机的推理速度与内存压力尚未实测**，中低端手机不建议选择 E2B。在线教务只有移植的 Mock HTTP 测试，未用真实川大账号端到端登录。Gemma 4 原生支持音频/视频，但本应用目前只接入图片输入，不提供音频/视频上传 UI。
 
 ## 隐私
 

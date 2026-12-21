@@ -120,10 +120,8 @@ class _FeiyangMobileAppState extends State<FeiyangMobileApp>
                   child: Scaffold(
                     resizeToAvoidBottomInset: true,
                     backgroundColor: Colors.transparent,
-                    body: FyDrive(
-                      key: ValueKey('tab-$_index'),
-                      duration: Fy.shutter,
-                      curve: Fy.mech,
+                    body: _FyTabStage(
+                      index: _index,
                       child: IndexedStack(
                         index: _index,
                         children: [
@@ -226,6 +224,68 @@ class _BottomNav extends StatelessWidget {
       ],
       current: index,
       onTap: onChanged,
+    );
+  }
+}
+
+/// 底部标签页的机械快门擦入。
+///
+/// 页面树（IndexedStack）始终是同一个子树，不因切换标签而更换 key：
+/// 这样聊天输入、滚动位置、课表选中星期等状态都不会被重建，也不会在
+/// 动画收尾时重新挂载图片造成闪一下。控制器只负责裁切当前这张稳定的画面。
+class _FyTabStage extends StatefulWidget {
+  const _FyTabStage({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  State<_FyTabStage> createState() => _FyTabStageState();
+}
+
+class _FyTabStageState extends State<_FyTabStage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    value: 1,
+  );
+
+  @override
+  void didUpdateWidget(covariant _FyTabStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.index == oldWidget.index) return;
+    final duration = Fy.d(context, Fy.shutter);
+    if (duration == Duration.zero) {
+      _controller.stop();
+      _controller.value = 1;
+      return;
+    }
+    _controller.duration = duration;
+    _controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return AnimatedBuilder(
+      animation: _controller,
+      // child 缓存同一个 IndexedStack，不重建页面状态。
+      child: widget.child,
+      builder: (context, child) {
+        final t = reduceMotion
+            ? 1.0
+            : Fy.mech.transform(_controller.value.clamp(0.0, 1.0).toDouble());
+        return ClipRect(
+          clipper: t >= 1 ? null : FyFractionClipper(t, axis: Axis.horizontal),
+          child: child!,
+        );
+      },
     );
   }
 }

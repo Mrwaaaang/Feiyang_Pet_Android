@@ -493,29 +493,43 @@ class _FyPressRowState extends State<FyPressRow> {
             ),
             child: Stack(
               children: [
+                // 只动合成层（Transform），不动 height / padding 等布局属性，
+                // 也不会在到位后更换子树结构；行内带状态的 child 不会重新挂载。
                 Positioned.fill(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => Align(
+                  child: IgnorePointer(
+                    child: Align(
                       alignment: Alignment.centerLeft,
-                      child: AnimatedContainer(
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(
+                          begin: on && widget.accentBar ? 1.0 : 0.0,
+                          end: on && widget.accentBar ? 1.0 : 0.0,
+                        ),
                         duration: duration,
                         curve: Fy.snap,
-                        width: 3,
-                        height: on && widget.accentBar
-                            ? constraints.maxHeight
-                            : 0,
-                        color: c.accent,
+                        builder: (context, v, child) => Transform.scale(
+                          scaleY: v,
+                          alignment: Alignment.centerLeft,
+                          child: child,
+                        ),
+                        child: SizedBox(
+                          width: 3,
+                          height: double.infinity,
+                          child: ColoredBox(color: c.accent),
+                        ),
                       ),
                     ),
                   ),
                 ),
-                AnimatedPadding(
+                TweenAnimationBuilder<double>(
+                  tween: Tween<double>(
+                    begin: on && widget.onTap != null ? 10.0 : 0.0,
+                    end: on && widget.onTap != null ? 10.0 : 0.0,
+                  ),
                   duration: duration,
                   curve: Fy.snap,
-                  padding: widget.padding.add(
-                    EdgeInsets.only(left: on && widget.onTap != null ? 10 : 0),
-                  ),
-                  child: widget.child,
+                  builder: (context, dx, child) =>
+                      Transform.translate(offset: Offset(dx, 0), child: child),
+                  child: Padding(padding: widget.padding, child: widget.child),
                 ),
               ],
             ),
@@ -693,19 +707,28 @@ class FySection extends StatelessWidget {
         children: [
           Row(
             children: [
-              FyEyebrow(en),
-              const SizedBox(width: 10),
-              Text(
-                cn,
-                style: FyDesignType.text(
-                  15,
-                  weight: 700,
-                  color: c.ink,
-                  height: 1.3,
+              // 眉标 + 中文标题作为可换行的左组：Ahem/大字号/窄屏时
+              // 标题可以落到第二行，不会把右侧 trailing 按钮挤出 Row。
+              Expanded(
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FyEyebrow(en),
+                    Text(
+                      cn,
+                      style: FyDesignType.text(
+                        15,
+                        weight: 700,
+                        color: c.ink,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const Spacer(),
-              ?trailing,
+              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
             ],
           ),
           const SizedBox(height: 14),
@@ -774,33 +797,54 @@ class FySlidingSelector extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth / math.max(1, count);
+        final blockWidth = math.max(0.0, width - inset * 2);
         return Stack(
           children: [
-            AnimatedPositioned(
-              duration: Fy.d(context, Fy.wipe),
-              curve: Fy.mech,
-              left: width * index + inset,
-              top: inset,
-              bottom: inset,
-              width: math.max(0, width - inset * 2),
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: c.accent,
-                  shape: const FyCutBorder.click(),
-                ),
-                child: tabLine
-                    ? Stack(
-                        children: [
-                          Positioned(
-                            left: 8,
-                            top: 0,
-                            width: 20,
-                            height: 3,
-                            child: ColoredBox(color: c.onAccent),
+            // 滑块只做 Transform.translate（合成层），不改 left/width，
+            // 到位后不切树形；首帧 begin=end，不会从第一项滑进来闪一下。
+            Positioned.fill(
+              child: IgnorePointer(
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(
+                    begin: index.toDouble(),
+                    end: index.toDouble(),
+                  ),
+                  duration: Fy.d(context, Fy.wipe),
+                  curve: Fy.mech,
+                  builder: (context, position, child) => Transform.translate(
+                    offset: Offset(width * position + inset, 0),
+                    child: child,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: inset),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(
+                        width: blockWidth,
+                        height: double.infinity,
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(
+                            color: c.accent,
+                            shape: const FyCutBorder.click(),
                           ),
-                        ],
-                      )
-                    : null,
+                          child: tabLine
+                              ? Stack(
+                                  children: [
+                                    Positioned(
+                                      left: 8,
+                                      top: 0,
+                                      width: 20,
+                                      height: 3,
+                                      child: ColoredBox(color: c.onAccent),
+                                    ),
+                                  ],
+                                )
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
             Row(
@@ -857,13 +901,19 @@ class FySegmented extends StatelessWidget {
           onSelect: onChanged,
           itemBuilder: (context, i) {
             final on = i == current;
-            return Center(
-              child: Text(
-                options[i],
-                style: FyDesignType.text(
-                  13,
-                  weight: on ? 600 : 400,
-                  color: on ? c.onAccent : c.dim,
+            // 与滑块同一时长做颜色过渡；到位后不更换子树结构。
+            return TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: on ? 1.0 : 0.0, end: on ? 1.0 : 0.0),
+              duration: Fy.d(context, Fy.wipe),
+              curve: Fy.ease,
+              builder: (context, v, _) => Center(
+                child: Text(
+                  options[i],
+                  style: FyDesignType.text(
+                    13,
+                    weight: 400 + 200 * v,
+                    color: Color.lerp(c.dim, c.onAccent, v),
+                  ),
                 ),
               ),
             );

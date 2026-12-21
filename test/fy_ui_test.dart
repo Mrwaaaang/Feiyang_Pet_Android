@@ -79,19 +79,98 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     expect(presses, 1);
 
-    // FySegmented 的 FySlidingSelector：滑块 280ms 从左侧移到右侧。
+    // FySegmented 的 FySlidingSelector：滑块 280ms 用 Transform 移到右侧。
     await tester.tap(find.text('第二段'));
     await tester.pump();
     expect(selected, 1);
     await tester.pump(const Duration(milliseconds: 350));
-    final slider = tester.widget<AnimatedPositioned>(
-      find.descendant(
-        of: find.byType(FySegmented),
-        matching: find.byType(AnimatedPositioned),
-      ),
+    final offsets = tester
+        .widgetList<Transform>(
+          find.descendant(
+            of: find.byType(FySegmented),
+            matching: find.byType(Transform),
+          ),
+        )
+        .map((widget) => widget.transform.storage[12])
+        .toList();
+    expect(offsets.any((dx) => dx > 100), isTrue);
+    expect(
+      tester
+          .widgetList<TweenAnimationBuilder<double>>(
+            find.descendant(
+              of: find.byType(FySegmented),
+              matching: find.byType(TweenAnimationBuilder<double>),
+            ),
+          )
+          .any((widget) => widget.tween.end == 1.0),
+      isTrue,
     );
-    expect(slider.left, greaterThan(100));
     expect(find.text('第二段'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('入场动画到位后不重建子树：FyIn / FyDrive 内的状态不会闪掉', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFyTheme(),
+        home: const Scaffold(
+          body: Column(
+            children: [
+              FyIn(child: _StateProbe()),
+              SizedBox(height: 8),
+              FyDrive(child: _StateProbe()),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    final early = tester
+        .stateList<_StateProbeState>(find.byType(_StateProbe))
+        .toList();
+    expect(early, hasLength(2));
+    early[0].bump();
+    early[1].bump();
+    await tester.pump();
+    expect(find.text('count=1'), findsNWidgets(2));
+
+    // 播完到终态后，两个 State 必须还是原来那两个对象，计数不能被重建归零。
+    await tester.pump(const Duration(milliseconds: 800));
+    final done = tester
+        .stateList<_StateProbeState>(find.byType(_StateProbe))
+        .toList();
+    expect(done, hasLength(2));
+    expect(identical(early[0], done[0]), isTrue);
+    expect(identical(early[1], done[1]), isTrue);
+    expect(find.text('count=1'), findsNWidgets(2));
+    // FyIn 到位后仍保留同一层 Opacity 包装（只是 opacity=1），不切回裸 child。
+    expect(
+      find.descendant(of: find.byType(FyIn), matching: find.byType(Opacity)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(FyDrive),
+        matching: find.byType(ClipRect),
+      ),
+      findsWidgets,
+    );
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _StateProbe extends StatefulWidget {
+  const _StateProbe();
+
+  @override
+  State<_StateProbe> createState() => _StateProbeState();
+}
+
+class _StateProbeState extends State<_StateProbe> {
+  int count = 0;
+
+  void bump() => setState(() => count++);
+
+  @override
+  Widget build(BuildContext context) => Text('count=$count');
 }

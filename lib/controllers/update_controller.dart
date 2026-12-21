@@ -11,8 +11,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 当前 Android 版本（与 pubspec.yaml 的 versionName/versionCode 保持一致）。
-const String kAppVersion = '1.3.0';
-const int kAppBuild = 4;
+const String kAppVersion = '1.3.1';
+const int kAppBuild = 5;
 
 /// 与桌面版相同的更新服务器主地址。
 const String kDefaultUpdateServer = 'https://feiyangup.misakamikoto.com.cn';

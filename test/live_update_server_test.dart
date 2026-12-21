@@ -51,12 +51,12 @@ void main() {
       expect(available, isTrue);
       expect(controller.phase, UpdatePhase.available);
       final manifest = controller.latest!;
-      expect(manifest.version, '1.3.0');
-      expect(manifest.build, 4);
+      expect(manifest.version, '1.3.1');
+      expect(manifest.build, 5);
       expect(manifest.packageSize, 106001172);
       expect(
         manifest.packageSha256,
-        'b1bdc1a869166946c0685ba04df4df43a1c1a998b24a264c43960cd7124661f9',
+        '60da6134629e8b5ed130181ee19e1d953c1677112198494d6b0bc453474b31b9',
       );
       expect(manifest.notes, isNotEmpty);
       // ignore: avoid_print
