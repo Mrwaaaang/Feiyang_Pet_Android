@@ -134,6 +134,13 @@ Android 客户端校验：
   - 公网 Range 验证：HTTP 206，`bytes 0-15/2841481184` 与 `bytes 0-15/557368096`，前四字节 `GGUF`。
 - 更新服务器 exe 保持 v1.0.1；数据目录 `data/update/android/stable.json` 与 `data/files/update/android/FeiyangPet-Android-v1.2.0.apk` 更新，Windows 数据不动。
 
+### v1.3.2（动效回归与快门升级）
+
+- Android 清单 `version 1.3.2 / build 6`，6 条说明，2281 bytes，SHA-256 `601c7176c23b9de392853181e30ec46fa145c40f8c0c6cbd1705494a4c9c1e16`；APK 大小 `106,001,172` 字节，SHA-256 `2243dfc42cfe8cbbdc6c8ab85ff8372c6caacff1783026732cbe5584f7952e15`；文件 `/files/update/android/FeiyangPet-Android-v1.3.2.apk`。
+- 本版只改 Flutter 动效：FyMotionScope/每页 epoch 在标签激活时重播 FyReveal/FySettle（状态不重建）、TickerMode 暂停后台页；今日页 FyPower + FyIn + FyCome 分层编排、课表逐行 FyCome、18px 斜边 + 红线快门、滑块中间帧 / 数字落定回归通过。模型、DLC、Windows 更新数据均未改。
+- 使用 `tool/stage_android_release.ps1` 原子发布（PS 5.1）：清单由 2209 bytes（v1.3.1）变为 2281 bytes（v1.3.2），Z 盘与本地镜像回读一致；部署后 `health.updateAndroid = 1.3.2/6`，Windows `update = 0.5.4/9` 不变。
+- 真实 `UpdateController` 联调（验签 → 下载 405 次进度事件、约 39 秒 → SHA-256 → 安装器桩）通过。
+
 ### v1.3.1（动效稳定性修复）
 
 - Android 清单 `version 1.3.1 / build 5`，6 条说明；APK 大小 `106,001,172` 字节，SHA-256

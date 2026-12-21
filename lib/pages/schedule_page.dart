@@ -240,44 +240,46 @@ class _SchedulePageState extends State<SchedulePage> {
               ],
             ),
             const SizedBox(height: 10),
-            FyDrive(
-              key: ValueKey(
-                'day-$_weekday-${courses.map((course) => course.id).join(',')}',
-              ),
-              child: courses.isEmpty
-                  ? FyEmpty(
-                      '这一天还没有课',
-                      subtitle: '点「添加」安排一门课程，或者享受没有课的自由时间。',
-                      action: FyButton(
-                        '添加课程',
-                        kind: FyButtonKind.ghost,
-                        icon: Icons.add_rounded,
-                        onPressed: () => _openEditor(),
+            if (courses.isEmpty)
+              FyCome(
+                key: ValueKey('day-empty-$_weekday'),
+                child: FyEmpty(
+                  '这一天还没有课',
+                  subtitle: '点「添加」安排一门课程，或者享受没有课的自由时间。',
+                  action: FyButton(
+                    '添加课程',
+                    kind: FyButtonKind.ghost,
+                    icon: Icons.add_rounded,
+                    onPressed: () => _openEditor(),
+                  ),
+                ),
+              )
+            else
+              Column(
+                children: [
+                  for (var ci = 0; ci < courses.length; ci++) ...[
+                    FyCome(
+                      key: ValueKey('day-$_weekday-${courses[ci].id}'),
+                      index: ci,
+                      child: _CourseCard(
+                        key: ValueKey('course-${courses[ci].id}'),
+                        course: courses[ci],
+                        color:
+                            _courseColors[courses[ci].colorIndex %
+                                _courseColors.length],
+                        ongoing:
+                            _weekday == now.weekday &&
+                            sectionStartMinutes(courses[ci].startSection) <=
+                                currentMinutes &&
+                            sectionEndMinutes(courses[ci].endSection) >
+                                currentMinutes,
+                        onTap: () => _openEditor(course: courses[ci]),
                       ),
-                    )
-                  : Column(
-                      children: [
-                        for (var ci = 0; ci < courses.length; ci++) ...[
-                          _CourseCard(
-                            key: ValueKey('course-${courses[ci].id}'),
-                            course: courses[ci],
-                            color:
-                                _courseColors[courses[ci].colorIndex %
-                                    _courseColors.length],
-                            ongoing:
-                                _weekday == now.weekday &&
-                                sectionStartMinutes(courses[ci].startSection) <=
-                                    currentMinutes &&
-                                sectionEndMinutes(courses[ci].endSection) >
-                                    currentMinutes,
-                            onTap: () => _openEditor(course: courses[ci]),
-                          ),
-                          if (ci != courses.length - 1)
-                            const SizedBox(height: 9),
-                        ],
-                      ],
                     ),
-            ),
+                    if (ci != courses.length - 1) const SizedBox(height: 9),
+                  ],
+                ],
+              ),
             const SizedBox(height: 8),
             const FyNotice(
               '首次打开预置了一份示例课表，点课程可编辑或删除。节次时间：上午 08:00 开始，下午 14:00 开始，晚上 19:00 开始；数据只保存在本机。',

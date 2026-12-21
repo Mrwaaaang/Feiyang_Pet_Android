@@ -68,7 +68,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('软件更新'), findsOneWidget);
-    expect(find.text('当前 v1.3.1（build 5）'), findsOneWidget);
+    expect(find.text('当前 v1.3.2（build 6）'), findsOneWidget);
     expect(find.text('与桌面版同地址'), findsOneWidget);
     expect(find.textContaining('feiyangup.misakamikoto.com.cn'), findsWidgets);
     expect(find.text('检查更新'), findsOneWidget);
@@ -165,18 +165,18 @@ void main() {
 
     await tester.tap(tab('课表'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: '切换到课表后');
     await tester.tap(find.text('二').first);
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
     expect(find.text('计算机程序设计'), findsOneWidget);
     expect(tester.takeException(), isNull, reason: '切换到周二后');
 
     await tester.tap(tab('今日'));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: '切换到今日后');
     await tester.tap(tab('课表'));
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: '切回课表后');
     // 修复前标签切换会把整棵 IndexedStack 重建，课表回到今天（周一），
     // 周二课程消失；修复后 SchedulePage 的 _weekday 保持为 2。

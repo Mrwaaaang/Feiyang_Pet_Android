@@ -125,17 +125,32 @@ class _FeiyangMobileAppState extends State<FeiyangMobileApp>
                       child: IndexedStack(
                         index: _index,
                         children: [
-                          HomePage(
-                            focus: _focus,
-                            schedule: _schedule,
-                            chat: _chat,
-                            onNavigate: _selectTab,
-                            onStartFocus: _startFocusFromHome,
+                          _FyTabPage(
+                            active: _index == 0,
+                            child: HomePage(
+                              focus: _focus,
+                              schedule: _schedule,
+                              chat: _chat,
+                              onNavigate: _selectTab,
+                              onStartFocus: _startFocusFromHome,
+                            ),
                           ),
-                          ChatPage(chat: _chat),
-                          FocusPage(focus: _focus),
-                          SchedulePage(schedule: _schedule),
-                          ProfilePage(chat: _chat, update: _updates),
+                          _FyTabPage(
+                            active: _index == 1,
+                            child: ChatPage(chat: _chat),
+                          ),
+                          _FyTabPage(
+                            active: _index == 2,
+                            child: FocusPage(focus: _focus),
+                          ),
+                          _FyTabPage(
+                            active: _index == 3,
+                            child: SchedulePage(schedule: _schedule),
+                          ),
+                          _FyTabPage(
+                            active: _index == 4,
+                            child: ProfilePage(chat: _chat, update: _updates),
+                          ),
                         ],
                       ),
                     ),
@@ -273,6 +288,7 @@ class _FyTabStageState extends State<_FyTabStage>
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final accent = FyPalette.of(context).accent;
     return AnimatedBuilder(
       animation: _controller,
       // child 缓存同一个 IndexedStack，不重建页面状态。
@@ -281,11 +297,114 @@ class _FyTabStageState extends State<_FyTabStage>
         final t = reduceMotion
             ? 1.0
             : Fy.mech.transform(_controller.value.clamp(0.0, 1.0).toDouble());
-        return ClipRect(
-          clipper: t >= 1 ? null : FyFractionClipper(t, axis: Axis.horizontal),
-          child: child!,
+        final done = t >= 1;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            // 快门门：右侧斜边 18px，随门落下逐渐变直。
+            ClipPath(
+              clipper: done ? null : _FyTabShutterClipper(t),
+              child: child!,
+            ),
+            // 门沿 3px 红线随门移动并淡出；到位后 painter 不画任何东西。
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _FyTabShutterEdgePainter(done ? 1 : t, accent),
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
   }
+}
+
+/// 单个底部标签页：保留页面 State，同时给页内 FyReveal/FySettle 提供
+/// 每次被激活就 +1 的 epoch；非激活页暂停 Ticker，避免后台空转。
+class _FyTabPage extends StatefulWidget {
+  const _FyTabPage({required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  State<_FyTabPage> createState() => _FyTabPageState();
+}
+
+class _FyTabPageState extends State<_FyTabPage> {
+  final ValueNotifier<int> _epoch = ValueNotifier<int>(0);
+
+  @override
+  void didUpdateWidget(covariant _FyTabPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active) {
+      // 等 TickerMode(enabled: true) 在本帧落到子树之后再广播 epoch，
+      // 保证重播的 ticker 立即处于可运行状态。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.active) _epoch.value++;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _epoch.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TickerMode(
+      enabled: widget.active,
+      child: FyMotionScope(epoch: _epoch, child: widget.child),
+    );
+  }
+}
+
+class _FyTabShutterClipper extends CustomClipper<Path> {
+  const _FyTabShutterClipper(this.t);
+
+  final double t;
+
+  @override
+  Path getClip(Size size) {
+    final x = size.width * t;
+    final slant = 18 * (1 - t);
+    return Path()
+      ..moveTo(0, 0)
+      ..lineTo(x + slant, 0)
+      ..lineTo(x, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant _FyTabShutterClipper oldClipper) =>
+      oldClipper.t != t;
+}
+
+class _FyTabShutterEdgePainter extends CustomPainter {
+  const _FyTabShutterEdgePainter(this.t, this.color);
+
+  final double t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t <= 0 || t >= 1) return;
+    final x = size.width * t;
+    final slant = 18 * (1 - t);
+    final paint = Paint()
+      ..color = color.withValues(alpha: (1 - t).clamp(0.0, 0.9).toDouble())
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.square
+      ..style = PaintingStyle.stroke;
+    canvas.drawLine(Offset(x + slant, 0), Offset(x, size.height), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _FyTabShutterEdgePainter oldDelegate) =>
+      oldDelegate.t != t || oldDelegate.color != color;
 }

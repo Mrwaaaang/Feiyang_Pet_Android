@@ -48,253 +48,275 @@ class HomePage extends StatelessWidget {
               fit: BoxFit.cover,
             ),
           ),
+          animateChildren: false,
           children: [
-            _HeroPanel(focus: focus, now: now, chat: chat),
+            FyPower(
+              index: 0,
+              child: _HeroPanel(focus: focus, now: now, chat: chat),
+            ),
             const SizedBox(height: 14),
-            FyPanel(
-              padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: _Metric(
-                      value: '${focus.todayRounds}',
-                      label: '今日专注 · 轮',
-                      unit: '轮',
+            FyIn(
+              index: 1,
+              child: FyPanel(
+                padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: _Metric(
+                        value: '${focus.todayRounds}',
+                        label: '今日专注 · 轮',
+                        unit: '轮',
+                      ),
                     ),
-                  ),
-                  Container(width: 1, height: 42, color: FyColors.rule),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: _Metric(
-                      value: '$minutes',
-                      label: '专注时长 · 分钟',
-                      unit: '分钟',
+                    Container(width: 1, height: 42, color: FyColors.rule),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _Metric(
+                        value: '$minutes',
+                        label: '专注时长 · 分钟',
+                        unit: '分钟',
+                      ),
                     ),
-                  ),
-                  Container(width: 1, height: 42, color: FyColors.rule),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: _Metric(
-                      value: '${todayCourses.length}',
-                      label: '今日课程 · 门',
-                      unit: '门',
+                    Container(width: 1, height: 42, color: FyColors.rule),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _Metric(
+                        value: '${todayCourses.length}',
+                        label: '今日课程 · 门',
+                        unit: '门',
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 12),
-            FyPressRow(
-              onTap: () => onNavigate(3),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              child: Row(
-                children: [
-                  Container(width: 4, height: 34, color: FyColors.info),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        FyEyebrow(
-                          'NEXT CLASS',
-                          slash: true,
-                          color: FyColors.dim,
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          _nextCourseTitle(now),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: FyType.body(
-                            15,
-                            color: FyColors.ink,
-                            weight: FontWeight.w700,
-                            height: 1.35,
+            FyIn(
+              index: 2,
+              child: FyPressRow(
+                onTap: () => onNavigate(3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 11,
+                ),
+                child: Row(
+                  children: [
+                    Container(width: 4, height: 34, color: FyColors.info),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FyEyebrow(
+                            'NEXT CLASS',
+                            slash: true,
+                            color: FyColors.dim,
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    flex: 0,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 150),
-                      child: Text(
-                        _nextCourseDetail(now),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.right,
-                        style: FyType.mono(10.5, color: FyColors.dim),
+                          const SizedBox(height: 3),
+                          Text(
+                            _nextCourseTitle(now),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: FyType.body(
+                              15,
+                              color: FyColors.ink,
+                              weight: FontWeight.w700,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      flex: 0,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 150),
+                        child: Text(
+                          _nextCourseDetail(now),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
+                          style: FyType.mono(10.5, color: FyColors.dim),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            FyIn(
+              index: 3,
+              child: FySection(
+                en: 'QUICK ACTIONS',
+                cn: '快捷开始',
+                children: [
+                  FyButton(
+                    '开始专注',
+                    icon: Icons.center_focus_strong_outlined,
+                    expand: true,
+                    onPressed: onStartFocus,
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FyButton(
+                          '聊聊天',
+                          kind: FyButtonKind.ghost,
+                          icon: Icons.chat_bubble_outline_rounded,
+                          expand: true,
+                          onPressed: () => onNavigate(1),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FyButton(
+                          '打开课表',
+                          kind: FyButtonKind.ghost,
+                          icon: Icons.calendar_today_outlined,
+                          expand: true,
+                          onPressed: () => onNavigate(3),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
-            FySection(
-              en: 'QUICK ACTIONS',
-              cn: '快捷开始',
-              children: [
-                FyButton(
-                  '开始专注',
-                  icon: Icons.center_focus_strong_outlined,
-                  expand: true,
-                  onPressed: onStartFocus,
+            FyIn(
+              index: 4,
+              child: FySection(
+                en: 'TODAY\'S SCHEDULE',
+                cn: '今日课程',
+                trailing: FyButton(
+                  '全部课表',
+                  kind: FyButtonKind.ghost,
+                  onPressed: () => onNavigate(3),
                 ),
-                const SizedBox(height: 7),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FyButton(
-                        '聊聊天',
-                        kind: FyButtonKind.ghost,
-                        icon: Icons.chat_bubble_outline_rounded,
-                        expand: true,
-                        onPressed: () => onNavigate(1),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FyButton(
-                        '打开课表',
-                        kind: FyButtonKind.ghost,
-                        icon: Icons.calendar_today_outlined,
-                        expand: true,
-                        onPressed: () => onNavigate(3),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            FySection(
-              en: 'TODAY\'S SCHEDULE',
-              cn: '今日课程',
-              trailing: FyButton(
-                '全部课表',
-                kind: FyButtonKind.ghost,
-                onPressed: () => onNavigate(3),
+                children: [
+                  _TodayCourses(
+                    schedule: schedule,
+                    now: now,
+                    onOpen: () => onNavigate(3),
+                  ),
+                ],
               ),
-              children: [
-                _TodayCourses(
-                  schedule: schedule,
-                  now: now,
-                  onOpen: () => onNavigate(3),
-                ),
-              ],
             ),
-            FySection(
-              en: 'ASSISTANT',
-              cn: '离线小助手',
-              children: [
-                FyCard(
-                  onTap: () => onNavigate(1),
-                  accentEdge: true,
-                  padding: const EdgeInsets.fromLTRB(13, 13, 12, 13),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        color: FyColors.accent,
-                        child: const Icon(
-                          Icons.auto_awesome_rounded,
-                          color: FyColors.onAccent,
+            FyIn(
+              index: 4,
+              child: FySection(
+                en: 'ASSISTANT',
+                cn: '离线小助手',
+                children: [
+                  FyCard(
+                    onTap: () => onNavigate(1),
+                    accentEdge: true,
+                    padding: const EdgeInsets.fromLTRB(13, 13, 12, 13),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          color: FyColors.accent,
+                          child: const Icon(
+                            Icons.auto_awesome_rounded,
+                            color: FyColors.onAccent,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              chat.isModelLoaded
-                                  ? (chat.supportsImages
-                                        ? '本地多模态已就绪'
-                                        : '本地模型已就绪')
-                                  : '本地聊天 · 等你来聊',
-                              style: FyType.body(
-                                14.5,
-                                color: FyColors.ink,
-                                weight: FontWeight.w700,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                chat.isModelLoaded
+                                    ? (chat.supportsImages
+                                          ? '本地多模态已就绪'
+                                          : '本地模型已就绪')
+                                    : '本地聊天 · 等你来聊',
+                                style: FyType.body(
+                                  14.5,
+                                  color: FyColors.ink,
+                                  weight: FontWeight.w700,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              chat.isModelLoaded
-                                  ? '${chat.displayModelName} / 断网也能${chat.supportsImages ? '看图问答' : '回答你的问题'}'
-                                  : chat.loadingModel
-                                  ? '正在加载本地模型…'
-                                  : '下载 Gemma 3 1B 或 Gemma 4 E2B 多模态，之后完全离线',
-                              style: FyType.body(
-                                12,
-                                color: FyColors.gray,
-                                height: 1.45,
+                              const SizedBox(height: 4),
+                              Text(
+                                chat.isModelLoaded
+                                    ? '${chat.displayModelName} / 断网也能${chat.supportsImages ? '看图问答' : '回答你的问题'}'
+                                    : chat.loadingModel
+                                    ? '正在加载本地模型…'
+                                    : '下载 Gemma 3 1B 或 Gemma 4 E2B 多模态，之后完全离线',
+                                style: FyType.body(
+                                  12,
+                                  color: FyColors.gray,
+                                  height: 1.45,
+                                ),
                               ),
-                            ),
-                            if (chat.loadingModel || chat.downloading) ...[
-                              const SizedBox(height: 8),
-                              FyProgress(
-                                value: chat.downloading
-                                    ? chat.downloadProgress
-                                    : null,
-                              ),
+                              if (chat.loadingModel || chat.downloading) ...[
+                                const SizedBox(height: 8),
+                                FyProgress(
+                                  value: chat.downloading
+                                      ? chat.downloadProgress
+                                      : null,
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (!(chat.loadingModel || chat.downloading))
+                          FyButton(
+                            chat.hasModelFile && !chat.isModelLoaded
+                                ? '加载'
+                                : '去聊聊',
+                            kind: FyButtonKind.ghost,
+                            onPressed: () {
+                              if (chat.hasModelFile && !chat.isModelLoaded) {
+                                final path = chat.modelPath;
+                                if (chat.activeModelId == kCustomModelId &&
+                                    path != null) {
+                                  chat.loadModelFromPath(path);
+                                } else {
+                                  chat.loadModelById(chat.activeModelId);
+                                }
+                                onNavigate(1);
+                              } else if (chat.isModelLoaded) {
+                                onNavigate(1);
+                              } else {
+                                showModelSheet(context, chat);
+                              }
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.lock_outline_rounded,
+                        size: 13,
+                        color: FyColors.dim,
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          '专注记录、课表与聊天模型只保存在这台手机上，不上传到云端。',
+                          style: FyType.body(
+                            11,
+                            color: FyColors.dim,
+                            height: 1.4,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      if (!(chat.loadingModel || chat.downloading))
-                        FyButton(
-                          chat.hasModelFile && !chat.isModelLoaded
-                              ? '加载'
-                              : '去聊聊',
-                          kind: FyButtonKind.ghost,
-                          onPressed: () {
-                            if (chat.hasModelFile && !chat.isModelLoaded) {
-                              final path = chat.modelPath;
-                              if (chat.activeModelId == kCustomModelId &&
-                                  path != null) {
-                                chat.loadModelFromPath(path);
-                              } else {
-                                chat.loadModelById(chat.activeModelId);
-                              }
-                              onNavigate(1);
-                            } else if (chat.isModelLoaded) {
-                              onNavigate(1);
-                            } else {
-                              showModelSheet(context, chat);
-                            }
-                          },
-                        ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.lock_outline_rounded,
-                      size: 13,
-                      color: FyColors.dim,
-                    ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: Text(
-                        '专注记录、课表与聊天模型只保存在这台手机上，不上传到云端。',
-                        style: FyType.body(
-                          11,
-                          color: FyColors.dim,
-                          height: 1.4,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         );
@@ -474,18 +496,23 @@ class _TodayCourses extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < courses.length; i++)
-            _CourseRow(
-              key: ValueKey('home-course-${courses[i].id}'),
-              course: courses[i],
-              color:
-                  _courseColors[courses[i].colorIndex % _courseColors.length],
-              ended: sectionEndMinutes(courses[i].endSection) <= currentMinutes,
-              ongoing:
-                  sectionStartMinutes(courses[i].startSection) <=
-                      currentMinutes &&
-                  sectionEndMinutes(courses[i].endSection) > currentMinutes,
-              onTap: onOpen,
-              first: i == 0,
+            FyCome(
+              key: ValueKey('home-come-${courses[i].id}'),
+              index: i,
+              child: _CourseRow(
+                key: ValueKey('home-course-${courses[i].id}'),
+                course: courses[i],
+                color:
+                    _courseColors[courses[i].colorIndex % _courseColors.length],
+                ended:
+                    sectionEndMinutes(courses[i].endSection) <= currentMinutes,
+                ongoing:
+                    sectionStartMinutes(courses[i].startSection) <=
+                        currentMinutes &&
+                    sectionEndMinutes(courses[i].endSection) > currentMinutes,
+                onTap: onOpen,
+                first: i == 0,
+              ),
             ),
         ],
       ),

@@ -80,11 +80,7 @@ void main() {
     expect(presses, 1);
 
     // FySegmented 的 FySlidingSelector：滑块 280ms 用 Transform 移到右侧。
-    await tester.tap(find.text('第二段'));
-    await tester.pump();
-    expect(selected, 1);
-    await tester.pump(const Duration(milliseconds: 350));
-    final offsets = tester
+    double maxOffset() => tester
         .widgetList<Transform>(
           find.descendant(
             of: find.byType(FySegmented),
@@ -92,8 +88,20 @@ void main() {
           ),
         )
         .map((widget) => widget.transform.storage[12])
-        .toList();
-    expect(offsets.any((dx) => dx > 100), isTrue);
+        .reduce((a, b) => a > b ? a : b);
+    final startOffset = maxOffset();
+    await tester.tap(find.text('第二段'));
+    await tester.pump();
+    expect(selected, 1);
+    await tester.pump(const Duration(milliseconds: 100));
+    final midOffset = maxOffset();
+    // 动画进行到一半时确实在途中：不是首帧瞬移到终点，也不是完全不动。
+    expect(midOffset, greaterThan(startOffset + 0.5));
+    expect(midOffset, lessThan(startOffset + 100));
+    await tester.pump(const Duration(milliseconds: 250));
+    final endOffset = maxOffset();
+    expect(endOffset, greaterThan(startOffset + 100));
+    expect(endOffset, greaterThan(midOffset));
     expect(
       tester
           .widgetList<TweenAnimationBuilder<double>>(
@@ -106,6 +114,76 @@ void main() {
       isTrue,
     );
     expect(find.text('第二段'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('FyMotionScope：激活 epoch 会重播 FyIn/FySettle，但不重建子树状态', (
+    tester,
+  ) async {
+    final epoch = ValueNotifier<int>(0);
+    addTearDown(epoch.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFyTheme(),
+        home: FyMotionScope(
+          epoch: epoch,
+          child: const Scaffold(
+            body: Column(
+              children: [
+                FyIn(child: _StateProbe()),
+                SizedBox(height: 8),
+                FySettle('9876', style: TextStyle(fontSize: 30)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 900));
+    final before = tester
+        .stateList<_StateProbeState>(find.byType(_StateProbe))
+        .toList();
+    expect(before, hasLength(1));
+    before.single.bump();
+    await tester.pump();
+    expect(find.text('count=1'), findsOneWidget);
+    expect(find.text('9876'), findsOneWidget);
+    double probeOpacity() => tester
+        .widget<Opacity>(
+          find.descendant(
+            of: find.byType(FyIn),
+            matching: find.byType(Opacity),
+          ),
+        )
+        .opacity;
+    expect(probeOpacity(), 1.0);
+
+    // 模拟标签页被重新激活：只广播 epoch，不重建 StateProbe。
+    epoch.value++;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(probeOpacity(), lessThan(1.0));
+    expect(probeOpacity(), greaterThanOrEqualTo(0.0));
+    // FySettle 回到乱码过渡中（不是直接保持终态）。
+    final scrambling = tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byType(FySettle),
+            matching: find.byType(Text),
+          ),
+        )
+        .data;
+    expect(scrambling, isNot('9876'));
+    expect(find.text('count=1'), findsOneWidget);
+    final after = tester
+        .stateList<_StateProbeState>(find.byType(_StateProbe))
+        .toList();
+    expect(identical(before.single, after.single), isTrue);
+
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(probeOpacity(), 1.0);
+    expect(find.text('9876'), findsOneWidget);
+    expect(find.text('count=1'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

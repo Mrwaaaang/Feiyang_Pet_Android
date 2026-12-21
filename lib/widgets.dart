@@ -320,6 +320,7 @@ class FyPageBody extends StatelessWidget {
     required this.children,
     this.controller,
     this.bottomPadding = 28,
+    this.animateChildren = true,
   });
 
   final String title;
@@ -328,6 +329,9 @@ class FyPageBody extends StatelessWidget {
   final List<Widget> children;
   final ScrollController? controller;
   final double bottomPadding;
+
+  /// 默认把每个子块包一层 FyIn；需要自己编排 FyPower/FyIn 的页面可关掉。
+  final bool animateChildren;
 
   @override
   Widget build(BuildContext context) {
@@ -362,8 +366,11 @@ class FyPageBody extends StatelessWidget {
             ),
           ),
         ),
-        for (var i = 0; i < children.length; i++)
-          FyIn(index: math.min(i + 1, 4), child: children[i]),
+        if (animateChildren)
+          for (var i = 0; i < children.length; i++)
+            FyIn(index: math.min(i + 1, 4), child: children[i])
+        else
+          ...children,
       ],
     );
   }

@@ -6,6 +6,20 @@ import 'fy_colors.dart';
 import 'fy_marks.dart';
 import 'fy_tokens.dart';
 
+/// 页面激活信号：每个底部标签页有自己的 [epoch]。
+///
+/// 当某个标签从后台被切回前台时，[_FyTabPage] 会把该页的 epoch +1；页内的
+/// [FyReveal] 与 [FySettle] 在 didChangeDependencies 里看到新 epoch 后执行
+/// `forward(from: 0)` —— 仅重播动画，不重建子树，输入/滚动/选中状态全部保留。
+/// 配合 TickerMode，后台页面不会白白跑动画。
+class FyMotionScope extends InheritedNotifier<ValueNotifier<int>> {
+  const FyMotionScope({
+    super.key,
+    required ValueNotifier<int> epoch,
+    required super.child,
+  }) : super(notifier: epoch);
+}
+
 /// 入场动效的基础件：用裁切露出一部分内容，同时可带位移和淡入。
 /// 只动裁切、位移、透明度，不动布局。系统要求减少动效时直接到终态。
 ///
@@ -39,12 +53,29 @@ class _FyRevealState extends State<FyReveal>
   late final AnimationController _controller = AnimationController(vsync: this);
   CurvedAnimation? _curve;
   bool _started = false;
+  int _seenEpoch = 0;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
+    final epoch = context
+        .dependOnInheritedWidgetOfExactType<FyMotionScope>()
+        ?.notifier
+        ?.value;
+    if (!_started) {
+      _started = true;
+      _seenEpoch = epoch ?? 0;
+      _beginReveal();
+      return;
+    }
+    if (epoch != null && epoch != _seenEpoch) {
+      _seenEpoch = epoch;
+      // 仅重播控制器；子树、图片与输入框的 State 不动，不会闪回。
+      if (_curve != null) _controller.forward(from: 0);
+    }
+  }
+
+  void _beginReveal() {
     final duration = Fy.d(context, widget.duration);
     final delay = Fy.d(context, widget.delay);
     if (duration == Duration.zero) {
@@ -191,16 +222,34 @@ class _FySettleState extends State<FySettle>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(vsync: this);
   bool _started = false;
+  int _seenEpoch = 0;
 
   static final RegExp _digit = RegExp(r'\d');
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    _controller.duration = Fy.d(context, Fy.settle);
-    _controller.forward();
+    final epoch = context
+        .dependOnInheritedWidgetOfExactType<FyMotionScope>()
+        ?.notifier
+        ?.value;
+    if (!_started) {
+      _started = true;
+      _seenEpoch = epoch ?? 0;
+      _controller.duration = Fy.d(context, Fy.settle);
+      _controller.forward();
+      return;
+    }
+    if (epoch != null && epoch != _seenEpoch) {
+      _seenEpoch = epoch;
+      final duration = Fy.d(context, Fy.settle);
+      if (duration == Duration.zero) {
+        _controller.value = 1;
+      } else {
+        _controller.duration = duration;
+        _controller.forward(from: 0);
+      }
+    }
   }
 
   @override

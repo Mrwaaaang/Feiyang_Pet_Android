@@ -31,6 +31,18 @@
 
 > 截图由 Flutter golden 在 390×844 手机视口渲染（测试环境用微软雅黑替代 Android 系统中文字体，真机使用系统字体）；多模态聊天的图片与回答是真实主机模型测试内容的界面还原，用于展示布局与配色。所有截图均为 fy-ui 工业风主题。
 
+## v1.3.2 动效回归：每次进入都有编排，页面不再静态
+
+- 修完 v1.3.1 的闪动后去掉得太狠：切标签不再重建/重播，今日与课表的逐行动效也被删，结果页面只在首次打开动一下，之后切来切去像静态界面。本版在不重建任何页面 State 的前提下，把分块入场、数字落定、逐行亮起和快门重新编排回来。
+- **`FyMotionScope` + 每页激活 epoch**
+  - 每个底部标签页有独立的 `ValueNotifier<int>`；当标签从后台切回前台时，该页 epoch +1。页内所有 `FyReveal`（`FyIn`/`FyPower`/`FyCome`/`FyDrive`）与 `FySettle` 在 `didChangeDependencies` 看到新 epoch 后只执行 `forward(from: 0)` —— **重播动画，不重建子树**；输入、滚动位置、课表选中星期与图片都保持原样。
+  - 非激活页用 `TickerMode(enabled: false)` 暂停动画，后台不空转；减少动效设置下仍然直接显示终态。
+- **今日页恢复分层编排**：`FyPower` 看板通电（520ms）→ 数字区分块 `FyIn` + `FySettle` 大数字落定（600ms，乱码逐位锁定）→ 下节课与快捷开始分块滑入 → 今日课程 `FyCome` 逐行亮起（320ms，38ms 错开）→ 离线小助手。切回今日时整套重播。
+- **课表逐行入场回归**：行 key 为「星期 + 课程 id」的 `FyCome`，切换星期时课程卡逐行亮起（38ms 错开）；空课日也有 `FyCome`；切回课表或激活标签时重播。
+- **标签切换快门升级**：`ClipPath` 快门带 **18px 斜边门**（随门落下逐渐拉直），门沿有 **3px 强调红线** 随门移动并淡出；底部 `FySlidingSelector` 红块继续 280ms mech 滑动，标签文字颜色/字重在 280ms 内同步过渡（`TweenAnimationBuilder`，首帧不滑入）。
+- **确认滑块与数字确实在动**：测试在点击后 100ms 读取 `Transform` 偏移严格介于起点和终点（并非瞬移到终点），280ms 后到位；另一项测试在 epoch 激活后的重播中检查 `FyIn` 的 Opacity < 1、`FySettle` 回到乱码数字、`_StateProbe` 仍是同一个 State 对象且计数不变。
+- 验证：`flutter analyze` 零问题；**40 项通过 + 3 项真实环境联调跳过**（`fy_ui_test.dart` 5 项）；重新渲染今日落定、快门中途、课表落定、今日重播中途 4 个 golden 帧检查（有动效、无溢出、无空白卡死）。v1.3.2 APK：`106,001,172` 字节，SHA-256 `2243dfc42cfe8cbbdc6c8ab85ff8372c6caacff1783026732cbe5584f7952e15`。
+
 ## v1.3.1 动效稳定性：去掉“闪一下”
 
 - **根因一：入场动画收尾时切了组件树**。`FyReveal` 原本在动画完成的一帧从 `ClipRect → Transform → Opacity` 直接换成裸 `child`；Flutter 会把这棵子树重新挂载，里面的图片、输入框、`FySettle`、按钮状态都重新初始化一次，所以页面入场/消息气泡/待发图片刚播完时会“闪”一下。现在整段动画始终保留同一层结构，到位只把偏移归零、clipper 置空，**子树 State 不再被重建**（新增回归测试验证 State 对象与计数在播完后仍是同一个）。
@@ -144,9 +156,9 @@
 
 ## 下载与安装
 
-- **直接下载 APK（v1.3.1，动效稳定性优化，101.1 MB）**：[FeiyangPet-Android-v1.3.1.apk](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/download/v1.3.1/FeiyangPet-Android-v1.3.1.apk)
-- **SHA-256**：`60da6134629e8b5ed130181ee19e1d953c1677112198494d6b0bc453474b31b9`
-- 历史版本：[v1.3.0（fy-ui 界面与动效）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.0)、[v1.2.0（Gemma 4 E2B 多模态）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.2.0)、[v1.1.0（更新服务器与课表导入）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.1.0)、[v1.0.0](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.0.0)。
+- **直接下载 APK（v1.3.2，动效回归与快门升级，101.1 MB）**：[FeiyangPet-Android-v1.3.2.apk](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/download/v1.3.2/FeiyangPet-Android-v1.3.2.apk)
+- **SHA-256**：`2243dfc42cfe8cbbdc6c8ab85ff8372c6caacff1783026732cbe5584f7952e15`
+- 历史版本：[v1.3.1（动效稳定性）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.1)、[v1.3.0（fy-ui 界面与动效）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.0)、[v1.2.0（Gemma 4 E2B 多模态）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.2.0)、[v1.1.0（更新服务器与课表导入）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.1.0)、[v1.0.0](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.0.0)。
 - GitHub Releases 提供 release APK（debug keystore 签名，仅用于个人侧载；上架商店前请自行替换正式签名）。
 - 要求 **Android 8.0（API 26）及以上，arm64-v8a 真机或 x86_64 模拟器**；APK 只包含 arm64-v8a / x86_64 两套 llama.cpp 原生运行时，不支持 32 位 ARM；**不包含任何模型权重**。
 - 首次使用 →「聊天」→「下载 Gemma 3 1B（769 MB）」或「高性能手机：Gemma 4 E2B 多模态」→ 下载后自动加载；也可以导入已有 GGUF。加载 E2B 后输入框左侧会出现选图按钮。
@@ -200,24 +212,24 @@ lib/
 assets/                         应用图标、飞扬娘角色 WebP、字体
 docs/                           UPDATE_SERVER.md、screenshots/
 tool/publish_android_manifest.py  Ed25519 签名 Android 更新清单生成器
-test/                           39 项单元/Widget/在线服务 mock 测试 + 3 项可选真实环境联调
+test/                           40 项单元/Widget/在线服务 mock 测试 + 3 项可选真实环境联调
 ```
 
 ## 测试与验证
 
 - `flutter analyze --no-pub`：**No issues found**
-- `flutter test --no-pub`：**39 项通过 + 3 项真实环境联调按环境变量跳过**
-  - 原有 26 项：`app_logic_test`（3）、`app_widget_test`（4，含软件更新面板 v1.3.1 与「切换底部标签保留课表选中星期」状态回归）、`schedule_import_test`（4）、`schedule_online_service_test`（7，Mock HTTP）、`schedule_import_widget_test`（2）、`update_controller_test`（7）。
+- `flutter test --no-pub`：**40 项通过 + 3 项真实环境联调按环境变量跳过**
+  - 原有 26 项：`app_logic_test`（3）、`app_widget_test`（4，含软件更新面板 v1.3.2 与「切换底部标签保留课表选中星期」状态回归）、`schedule_import_test`（4）、`schedule_online_service_test`（7，Mock HTTP）、`schedule_import_widget_test`（2）、`update_controller_test`（7）。
   - `multimodal_test.dart`（6）：模型目录文件大小/SHA/URL 与两档字段；图片预处理（1400×900 → 1280 宽 JPEG、小图保持、拒绝无效/空图）；初始化与旧 `chat.modelPath` 迁移、E2B 需 mmproj 齐全；纯文字档拒绝图片、E2B 未加载提示；多文件 E2B 下载从 `.part` 的 `Range: bytes=1300-` 续传、双文件 SHA-256 通过、删除释放；下载内容哈希不符会清理文件并报错。
   - `multimodal_widget_test.dart`（2）：模型面板两端档位、下载前确认（3.17 GB / 8 GB+ / 断点续传说明）；多模态聊天图片消息气泡、待发送缩略图/移除、无文字仅图片发送。
-  - `fy_ui_test.dart`（4）：`FyPalette` 深色语义色与 40px 方格 / 9px 切角 token；系统「减少动态效果」时 `FyIn` 直接透传终态、不保留裁切动画；`FyIn` 分块入场、`FyButton` 擦入点击、`FySegmented` 的 `FySlidingSelector` 280ms `Transform` 位移并落到终态；**v1.3.1 新增** `FyIn/FyDrive` 到位后不重建子树、`_StateProbe` 的 State 对象与计数保持不变。
+  - `fy_ui_test.dart`（5）：`FyPalette` 深色语义色与 40px 方格 / 9px 切角 token；系统「减少动态效果」时 `FyIn` 直接透传终态；`FyButton` 擦入点击、`FySegmented` 的 `FySlidingSelector` 280ms 位移——**v1.3.2 增加 100ms 中间帧断言**，偏移严格递增而非瞬移；`FyIn/FyDrive` 到位后不重建子树、State 与计数保持；**v1.3.2 新增** `FyMotionScope` epoch 重播测试：动画中透明度 <1、`FySettle` 回到过渡数字、State 对象不变。
 - **真实 Gemma 4 E2B 多模态联调（Windows 主机，设置 `FEIYANG_TEST_MULTIMODAL_ROOT`）通过**：用同一套 `ChatController` + llamadart/llama.cpp CPU 运行时加载真实 Q4_0 主模型 + Q8_0 mmproj（3.1 秒）；对一张包含红圆、蓝方、绿条与文字 “APPLE 42” 的测试图提问，**5 次流式增量刷新、13.2 秒、73 tokens**，中文回答正确识别「红色圆形、蓝色方形、绿色横条、APPLE 42」；追问形状回答「圆、方和条状」；清空后仅发图片也能回答。
 - **真实 Gemma 3 1B 联调（Windows 主机，`FEIYANG_TEST_GGUF_PATH`）**：v1.2.0 回归通过——10 次流式增量、约 1.9 秒、58 tokens、多轮与停止/卸载正常。
-- **真实更新服务器联调（`FEIYANG_LIVE_UPDATE_TEST=1`）**：用 `UpdateController` 访问 `https://feiyangup.misakamikoto.com.cn`，v1.3.1/5 清单（106,001,172 字节、6 条说明）Ed25519 验签通过 → 完整下载 APK（**405 次进度更新**，约 32 秒）→ 核对大小/SHA-256 → 安装器桩收到文件路径；公网 `health.updateAndroid = 1.3.1/5`，Windows `update = 0.5.4/9` 保持不变。
-- **APK 校验**：`aapt2 dump badging` 确认 `com.mrwaaaang.feiyang_pet_android` **v1.3.1（versionCode 5）**，权限仅 `INTERNET` + `REQUEST_INSTALL_PACKAGES`（及 Android 自动生成的动态接收器权限）；`native-code` 仅 `arm64-v8a` / `x86_64`，含两套 ggml/llama/llamadart 原生库与 `scu_ocr_lite` OCR 模型；`apksigner verify` 通过（debug keystore）；APK 106,001,172 bytes、SHA-256 `60da6134629e8b5ed130181ee19e1d953c1677112198494d6b0bc453474b31b9`。
-- **界面验证**：v1.3.0 时 Flutter golden 在 390×844 逐张检查 11 张页面；v1.3.1 重新渲染今日（连续两帧一致）、周二课表、专注、模型面板（与 v1.3.0 截图哈希一致）确认结构优化未改变外观、无溢出异常（`tester.takeException()` 为空）。动效由 widget 测试与 golden 检查动画中/终态，真机动画帧率与手感未测。
+- **真实更新服务器联调（`FEIYANG_LIVE_UPDATE_TEST=1`）**：用 `UpdateController` 访问 `https://feiyangup.misakamikoto.com.cn`，v1.3.2/6 清单（106,001,172 字节、6 条说明、2281 bytes）Ed25519 验签通过 → 完整下载 APK（**405 次进度更新**，约 39 秒）→ 核对大小/SHA-256 → 安装器桩收到文件路径；公网 `health.updateAndroid = 1.3.2/6`，Windows `update = 0.5.4/9` 保持不变。清单与 APK 由 `tool/stage_android_release.ps1` 原子发布并回读校验。
+- **APK 校验**：`aapt2 dump badging` 确认 `com.mrwaaaang.feiyang_pet_android` **v1.3.2（versionCode 6）**，权限仅 `INTERNET` + `REQUEST_INSTALL_PACKAGES`（及 Android 自动生成的动态接收器权限）；`native-code` 仅 `arm64-v8a` / `x86_64`，含两套 ggml/llama/llamadart 原生库与 `scu_ocr_lite` OCR 模型；`apksigner verify` 通过（debug keystore）；APK 106,001,172 bytes、SHA-256 `2243dfc42cfe8cbbdc6c8ab85ff8372c6caacff1783026732cbe5584f7952e15`。
+- **界面验证**：v1.3.0 时 Flutter golden 在 390×844 逐张检查 11 张页面；v1.3.1 确认结构优化未改变外观；v1.3.2 新增 60fps 步进渲染检查：今日落定、标签切换 128ms 快门中途（斜边 + 移动红线 + 红块滑块）、课表落定、切回今日 240ms 重播中途（FyPower/FyIn 正在展开、内容未空白卡死），无溢出异常（`tester.takeException()` 为空）。动效由 widget 测试与 golden 检查动画中/终态，真机动画帧率与手感未测。
 - **公网模型文件**：主模型 `Content-Range: bytes 0-15/2841481184`、mmproj `bytes 0-15/557368096`，均为 HTTP 206/`GGUF` 魔数，Range 可用于断点下载。
-- **验证边界**：构建机没有管理员权限启用 Android 模拟器加速，TCG 软件模式无法启动，因此未在 Android 真机/模拟器实际安装或运行 v1.3.1；界面用 Flutter golden 与 widget 测试渲染检查。E2B 的加载/生成耗时是在 Windows 主机 CPU 上测得（v1.2.0 时 3.1 秒加载、13.2 秒/73 tokens），**手机的推理速度与内存压力尚未实测**，中低端手机不建议选择 E2B。在线教务只有移植的 Mock HTTP 测试，未用真实川大账号端到端登录。Gemma 4 原生支持音频/视频，但本应用目前只接入图片输入，不提供音频/视频上传 UI。
+- **验证边界**：构建机没有管理员权限启用 Android 模拟器加速，TCG 软件模式无法启动，因此未在 Android 真机/模拟器实际安装或运行 v1.3.2；界面用 Flutter golden 与 widget 测试渲染检查。E2B 的加载/生成耗时是在 Windows 主机 CPU 上测得（v1.2.0 时 3.1 秒加载、13.2 秒/73 tokens），**手机的推理速度与内存压力尚未实测**，中低端手机不建议选择 E2B。在线教务只有移植的 Mock HTTP 测试，未用真实川大账号端到端登录。Gemma 4 原生支持音频/视频，但本应用目前只接入图片输入，不提供音频/视频上传 UI。
 
 ## 隐私
 
