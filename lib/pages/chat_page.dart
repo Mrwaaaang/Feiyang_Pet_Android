@@ -287,6 +287,41 @@ class _ChatPageState extends State<ChatPage> {
                     ],
                   ),
                   const SizedBox(height: 3),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: chat.generating
+                        ? null
+                        : () => showWebSearchSheet(context, chat),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.travel_explore_rounded,
+                          size: 12,
+                          color: chat.webSearchEnabled
+                              ? FyColors.ok
+                              : FyColors.dim,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: FyMono(
+                            chat.searching
+                                ? '正在联网搜索…'
+                                : (chat.searchNotice ??
+                                      '联网搜索 / ${chat.webSearchEnabled ? chat.webSearchProvider : '关'}${chat.webSearchEnabled && chat.webSearchTrigger != 'auto' ? ' · ${chat.webSearchTrigger}' : ''} · 点此设置'),
+                            size: 9.5,
+                            color: chat.searchNotice != null &&
+                                    !chat.searchNotice!.startsWith('已联网搜索')
+                                ? FyColors.danger
+                                : chat.webSearchEnabled
+                                ? FyColors.ok
+                                : FyColors.dim,
+                            maxLines: 1,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 3),
                   Row(
                     children: [
                       Container(

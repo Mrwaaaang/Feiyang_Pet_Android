@@ -31,6 +31,17 @@
 
 > 截图由 Flutter golden 在 390×844 手机视口渲染（测试环境用微软雅黑替代 Android 系统中文字体，真机使用系统字体）；多模态聊天的图片与回答是真实主机模型测试内容的界面还原，用于展示布局与配色。所有截图均为 fy-ui 工业风主题。
 
+## v1.3.4 手机聊天也支持通用联网搜索
+
+- **与桌面聊天插件同一套通用搜索架构**（纯 Dart `lib/web_search.dart`，不依赖手机原生库或模型 tool calling）：
+  - 默认 `bing` 免密钥（`cn.bing.com`，桌面 UA）；可选 `duckduckgo`、`searxng`（自托管 JSON）、`tavily`、`brave`；`auto` 按已配置的 Key/URL 自动选择（searxng > tavily > brave > bing）。
+  - 触发策略 `auto`（闲聊/创作/改写不搜，事实与实时问题自动搜并清理问句，如「四川大学官网是什么？请给出链接」→「四川大学官网」）、`always`、`command`（仅 `/search`、`/搜索`、`搜索：` 等显式命令）。
+  - 可抓取前 N 个结果正文节选；只访问公网地址，拒绝 localhost/私网/保留地址；失败只提示并降级为本地回答，不阻断对话。
+- **模型无关 RAG**：`ChatController.sendMessage` 在推理前把搜索资料注入 system 提示词，流式回答结束后在气泡末尾追加来源列表，并在 meta 记录「已联网搜索 · N 个来源」；标题下显示搜索状态与提供方。
+- **可配置设置面板**：点对话页标题下的「联网搜索 / … · 点此设置」打开底部面板：总开关、提供方、触发策略、SearXNG 地址、Tavily/Brave API Key；保存到本机 SharedPreferences（`chat.webSearch*`），密钥不上传、不内置。
+- **隐私**：只把查询词/抓取请求发给所选搜索服务与结果站点；本地对话历史与模型推理仍只在手机；不搜索密码等敏感内容。
+- 验证：`flutter analyze --no-pub` 零问题；**50 项通过 + 3 项真实环境联调跳过**（新增 `web_search_test.dart` 6 项：触发策略与问句清理、提供方解析、Bing HTML/上下文/来源、DDG/SearXNG/Tavily/Brave 适配、失败降级、配置保存）；Dart 真实联网检索「四川大学官网」0.45s 返回 5 条并抓取首条正文。v1.3.4+8 APK：`106,394,528` 字节，SHA-256 `e4969c97ef4300036b50597de43ee38c42ad496bce00c399b447b89c534caa24`。
+
 ## v1.3.3 课表按结课时间显示当日课表
 
 - **教务导入不再丢弃教学周**：每条「星期+节次+地点」安排都会保存对应的 `weeks`（升序去重、持久化）；旧版本保存的课程没有教学周仍兼容读取。
@@ -169,9 +180,9 @@
 
 ## 下载与安装
 
-- **直接下载 APK（v1.3.3，课表按结课时间显示当日课表，101.3 MB）**：[FeiyangPet-Android-v1.3.3.apk](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/download/v1.3.3/FeiyangPet-Android-v1.3.3.apk)
-- **SHA-256**：`7c289fbd0245b54ce278cf79c35443e4287644d4d1b4b0fe648743dab3ecf10f`
-- 历史版本：[v1.3.2（动效回归）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.2)、[v1.3.1（动效稳定性）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.1)、[v1.3.0（fy-ui 界面与动效）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.0)、[v1.2.0（Gemma 4 E2B 多模态）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.2.0)、[v1.1.0（更新服务器与课表导入）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.1.0)、[v1.0.0](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.0.0)。
+- **直接下载 APK（v1.3.4，手机聊天通用联网搜索，101.5 MB）**：[FeiyangPet-Android-v1.3.4.apk](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/download/v1.3.4/FeiyangPet-Android-v1.3.4.apk)
+- **SHA-256**：`e4969c97ef4300036b50597de43ee38c42ad496bce00c399b447b89c534caa24`
+- 历史版本：[v1.3.3（课表按结课时间）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.3)、[v1.3.2（动效回归）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.2)、[v1.3.1（动效稳定性）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.1)、[v1.3.0（fy-ui 界面与动效）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.0)、[v1.2.0（Gemma 4 E2B 多模态）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.2.0)、[v1.1.0（更新服务器与课表导入）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.1.0)、[v1.0.0](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.0.0)。
 - GitHub Releases 提供 release APK（debug keystore 签名，仅用于个人侧载；上架商店前请自行替换正式签名）。
 - 要求 **Android 8.0（API 26）及以上，arm64-v8a 真机或 x86_64 模拟器**；APK 只包含 arm64-v8a / x86_64 两套 llama.cpp 原生运行时，不支持 32 位 ARM；**不包含任何模型权重**。
 - 首次使用 →「聊天」→「下载 Gemma 3 1B（769 MB）」或「高性能手机：Gemma 4 E2B 多模态」→ 下载后自动加载；也可以导入已有 GGUF。加载 E2B 后输入框左侧会出现选图按钮。
@@ -215,6 +226,7 @@ lib/
     chat_controller.dart        双档位管理、断点下载与 SHA-256、mmproj 加载、图片预处理、流式多模态生成
     focus_controller.dart       番茄钟状态机、后台时间结算、统计持久化
     schedule_controller.dart    离线课表 CRUD、下一节课、教务 ScheduledCourse → Course 转换
+web_search.dart             通用联网搜索（Bing/DDG/SearXNG/Tavily/Brave、触发判定、来源上下文/SSRF 防护）
     update_controller.dart      Android 更新：Ed25519 验签、下载/哈希校验/安装器、服务器地址持久化
   schedule/                     从桌面项目移植的纯 Dart 课表逻辑（教务解析、在线登录、OCR 支持）
   pages/                        今日、聊天（含选图/图片气泡）、专注、课表、我的/更新
@@ -231,10 +243,11 @@ test/                           44 项单元/Widget/在线服务 mock 测试 + 3
 ## 测试与验证
 
 - `flutter analyze --no-pub`：**No issues found**
-- `flutter test --no-pub`：**44 项通过 + 3 项真实环境联调按环境变量跳过**
+- `flutter test --no-pub`：**50 项通过 + 3 项真实环境联调按环境变量跳过**
   - 原有 26 项：`app_logic_test`（3）、`app_widget_test`（4，含软件更新面板 v1.3.2 与「切换底部标签保留课表选中星期」状态回归）、`schedule_import_test`（4）、`schedule_online_service_test`（7，Mock HTTP）、`schedule_import_widget_test`（2）、`update_controller_test`（7）。
   - `multimodal_test.dart`（6）：模型目录文件大小/SHA/URL 与两档字段；图片预处理（1400×900 → 1280 宽 JPEG、小图保持、拒绝无效/空图）；初始化与旧 `chat.modelPath` 迁移、E2B 需 mmproj 齐全；纯文字档拒绝图片、E2B 未加载提示；多文件 E2B 下载从 `.part` 的 `Range: bytes=1300-` 续传、双文件 SHA-256 通过、删除释放；下载内容哈希不符会清理文件并报错。
   - `multimodal_widget_test.dart`（2）：模型面板两端档位、下载前确认（3.17 GB / 8 GB+ / 断点续传说明）；多模态聊天图片消息气泡、待发送缩略图/移除、无文字仅图片发送。
+  - `web_search_test.dart`（6，v1.3.4）：通用搜索触发策略/问句清理、提供方解析、Bing HTML/上下文/来源、DuckDuckGo/SearXNG/Tavily/Brave 适配、失败降级；
   - `schedule_end_time_test.dart`（4，v1.3.3）：教学周反序列化/复制/持久化；开学日期→教学周（周日换周）与结课日期换算；今日课程与下一节课按结课周过滤、开学日期持久化；教务导入保留每条安排的教学周并按结课周隐藏已结课课程。
   - `fy_ui_test.dart`（5）：`FyPalette` 深色语义色与 40px 方格 / 9px 切角 token；系统「减少动态效果」时 `FyIn` 直接透传终态；`FyButton` 擦入点击、`FySegmented` 的 `FySlidingSelector` 280ms 位移——**v1.3.2 增加 100ms 中间帧断言**，偏移严格递增而非瞬移；`FyIn/FyDrive` 到位后不重建子树、State 与计数保持；**v1.3.2 新增** `FyMotionScope` epoch 重播测试：动画中透明度 <1、`FySettle` 回到过渡数字、State 对象不变。
 - **真实 Gemma 4 E2B 多模态联调（Windows 主机，设置 `FEIYANG_TEST_MULTIMODAL_ROOT`）通过**：用同一套 `ChatController` + llamadart/llama.cpp CPU 运行时加载真实 Q4_0 主模型 + Q8_0 mmproj（3.1 秒）；对一张包含红圆、蓝方、绿条与文字 “APPLE 42” 的测试图提问，**5 次流式增量刷新、13.2 秒、73 tokens**，中文回答正确识别「红色圆形、蓝色方形、绿色横条、APPLE 42」；追问形状回答「圆、方和条状」；清空后仅发图片也能回答。

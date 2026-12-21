@@ -489,3 +489,157 @@ Future<void> _pickLocalGguf(BuildContext context, ChatController chat) async {
     }
   }
 }
+
+/// 通用联网搜索设置：总开关、提供方、触发策略与可选实例/API Key（只保存在本机）。
+Future<void> showWebSearchSheet(BuildContext context, ChatController chat) {
+  var enabled = chat.webSearchEnabled;
+  var provider = chat.webSearchProvider;
+  var trigger = chat.webSearchTrigger;
+  final searx = TextEditingController(text: chat.webSearchSearxngUrl);
+  final tavily = TextEditingController(text: chat.webSearchTavilyKey);
+  final brave = TextEditingController(text: chat.webSearchBraveKey);
+  const providers = <(String, String)>[
+    ('auto', '自动选择（按已配置的 Key/URL）'),
+    ('bing', 'Bing（免密钥，默认）'),
+    ('duckduckgo', 'DuckDuckGo（免密钥）'),
+    ('searxng', 'SearXNG（自托管实例）'),
+    ('tavily', 'Tavily（需要 API Key）'),
+    ('brave', 'Brave Search（需要 API Key）'),
+    ('off', '关闭'),
+  ];
+  const triggers = <(String, String)>[
+    ('auto', '自动判断（事实/实时问题才搜索）'),
+    ('always', '每条消息都先搜索'),
+    ('command', '仅 /search 等显式命令'),
+  ];
+  return showFySheet<void>(
+    context,
+    en: 'WEB SEARCH',
+    title: '联网搜索',
+    children: [
+      StatefulBuilder(
+        builder: (context, setSheetState) {
+          final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+          return SingleChildScrollView(
+            padding: EdgeInsets.only(bottom: 16 + bottomInset),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FyMono(
+                  '与桌面聊天插件同一套通用搜索层：不绑定模型，不要求模型支持工具调用；搜索资料注入提示词，回答末尾附来源。',
+                  size: 11,
+                  color: FyColors.dim,
+                  maxLines: 4,
+                ),
+                const SizedBox(height: 12),
+                FyButton(
+                  enabled ? '联网搜索：已开启（点此关闭）' : '联网搜索：已关闭（点此开启）',
+                  kind: enabled ? FyButtonKind.ghost : FyButtonKind.primary,
+                  icon: Icons.travel_explore_rounded,
+                  expand: true,
+                  onPressed: () => setSheetState(() => enabled = !enabled),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('web-search-provider-$provider'),
+                  initialValue: provider,
+                  isExpanded: true,
+                  dropdownColor: FyColors.panel2,
+                  style: FyType.body(14, color: FyColors.ink),
+                  decoration: const InputDecoration(labelText: '搜索提供方'),
+                  items: [
+                    for (final item in providers)
+                      DropdownMenuItem(value: item.$1, child: Text(item.$2)),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setSheetState(() => provider = value);
+                  },
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('web-search-trigger-$trigger'),
+                  initialValue: trigger,
+                  isExpanded: true,
+                  dropdownColor: FyColors.panel2,
+                  style: FyType.body(14, color: FyColors.ink),
+                  decoration: const InputDecoration(labelText: '何时联网'),
+                  items: [
+                    for (final item in triggers)
+                      DropdownMenuItem(value: item.$1, child: Text(item.$2)),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setSheetState(() => trigger = value);
+                  },
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: searx,
+                  style: FyType.body(14, color: FyColors.ink),
+                  decoration: const InputDecoration(
+                    labelText: 'SearXNG 地址（可选）',
+                    hintText: 'https://你的实例（需开启 JSON 输出）',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: tavily,
+                  obscureText: true,
+                  style: FyType.body(14, color: FyColors.ink),
+                  decoration: const InputDecoration(labelText: 'Tavily API Key（可选）'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: brave,
+                  obscureText: true,
+                  style: FyType.body(14, color: FyColors.ink),
+                  decoration: const InputDecoration(labelText: 'Brave API Key（可选）'),
+                ),
+                const SizedBox(height: 10),
+                FyNotice(
+                  '默认使用 Bing 免密钥通道（cn.bing.com）；密钥只保存在这台手机上。联网时只把查询词与抓取请求发给所选搜索服务/结果网站，对话历史与本地模型推理不上传；请勿搜索密码等敏感内容。搜索失败会降级为本地回答。',
+                  tone: FyTone.info,
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FyButton(
+                        '取消',
+                        kind: FyButtonKind.ghost,
+                        expand: true,
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FyButton(
+                        '保存设置',
+                        expand: true,
+                        onPressed: () async {
+                          await chat.setWebSearchEnabled(enabled);
+                          await chat.updateWebSearchConfig(
+                            provider: provider,
+                            trigger: trigger,
+                            searxngUrl: searx.text,
+                            tavilyApiKey: tavily.text,
+                            braveApiKey: brave.text,
+                          );
+                          if (context.mounted) Navigator.of(context).pop();
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    ],
+  ).whenComplete(() {
+    searx.dispose();
+    tavily.dispose();
+    brave.dispose();
+  });
+}

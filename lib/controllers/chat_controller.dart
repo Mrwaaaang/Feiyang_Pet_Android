@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../image_utils.dart';
 import '../model_catalog.dart';
 import '../models.dart';
+import '../web_search.dart';
 
 const String kMobileModelUrl = '$kMobileModelBaseUrl/gemma-3-1b-it-Q4_K_M.gguf';
 const String kMobileModelName = 'Gemma 3 1B · Q4_K_M';
@@ -31,12 +32,20 @@ class ChatController extends ChangeNotifier {
   ChatController({
     http.Client Function()? httpClientFactory,
     List<LocalModelSpec>? catalog,
+    ChatWebSearch? webSearch,
   }) : _httpClientFactory = httpClientFactory ?? http.Client.new,
-       _catalog = catalog ?? kModelCatalog;
+       _catalog = catalog ?? kModelCatalog,
+       _webSearchOverride = webSearch;
 
   static const _prefsPersonality = 'chat.personality';
   static const _prefsModelPath = 'chat.modelPath';
   static const _prefsModelId = 'chat.modelId';
+  static const _prefsWebSearch = 'chat.webSearch';
+  static const _prefsWebSearchProvider = 'chat.webSearchProvider';
+  static const _prefsWebSearchTrigger = 'chat.webSearchTrigger';
+  static const _prefsWebSearchSearxngUrl = 'chat.webSearchSearxngUrl';
+  static const _prefsWebSearchTavilyKey = 'chat.webSearchTavilyKey';
+  static const _prefsWebSearchBraveKey = 'chat.webSearchBraveKey';
   static const _maxContextMessages = 10;
   static const _maxVisionContextMessages = 4;
   static const _maxTokens = 512;
@@ -44,6 +53,7 @@ class ChatController extends ChangeNotifier {
 
   final http.Client Function() _httpClientFactory;
   final List<LocalModelSpec> _catalog;
+  final ChatWebSearch? _webSearchOverride;
   SharedPreferences? _prefs;
   LlamaEngine? _engine;
   StreamSubscription<LlamaCompletionChunk>? _subscription;
@@ -64,6 +74,14 @@ class ChatController extends ChangeNotifier {
   bool _downloading = false;
   bool _importing = false;
   bool _attachingImage = false;
+  bool _searching = false;
+  String? _searchNotice;
+  bool _webSearchEnabled = true;
+  String _webSearchProvider = 'auto';
+  String _webSearchTrigger = 'auto';
+  String _webSearchSearxngUrl = '';
+  String _webSearchTavilyKey = '';
+  String _webSearchBraveKey = '';
   String? _downloadingModelId;
   String? _downloadingFileName;
   int _downloadReceived = 0;
@@ -129,6 +147,22 @@ class ChatController extends ChangeNotifier {
       isModelLoaded && !_generating && !_loadingModel && !_attachingImage;
   bool get supportsImages => _engine != null && _engineSupportsVision;
   bool get canAttachImage => supportsImages && !_generating && !busy;
+  bool get searching => _searching;
+  String? get searchNotice => _searchNotice;
+  bool get webSearchEnabled => _webSearchEnabled;
+  String get webSearchProvider => _webSearchProvider;
+  String get webSearchTrigger => _webSearchTrigger;
+  String get webSearchSearxngUrl => _webSearchSearxngUrl;
+  String get webSearchTavilyKey => _webSearchTavilyKey;
+  String get webSearchBraveKey => _webSearchBraveKey;
+  WebSearchConfig get webSearchConfig => WebSearchConfig(
+    enabled: _webSearchEnabled,
+    provider: _webSearchProvider,
+    trigger: _webSearchTrigger,
+    searxngUrl: _webSearchSearxngUrl,
+    tavilyApiKey: _webSearchTavilyKey,
+    braveApiKey: _webSearchBraveKey,
+  );
   String? get error => _error;
   String? get notice => _notice;
   int get downloadReceived => _downloadReceived;
@@ -166,6 +200,12 @@ class ChatController extends ChangeNotifier {
     if (saved != null && saved.trim().isNotEmpty) {
       _personality = saved.trim();
     }
+    _webSearchEnabled = _prefs!.getBool(_prefsWebSearch) ?? true;
+    _webSearchProvider = (_prefs!.getString(_prefsWebSearchProvider) ?? 'auto').trim();
+    _webSearchTrigger = (_prefs!.getString(_prefsWebSearchTrigger) ?? 'auto').trim();
+    _webSearchSearxngUrl = (_prefs!.getString(_prefsWebSearchSearxngUrl) ?? '').trim();
+    _webSearchTavilyKey = (_prefs!.getString(_prefsWebSearchTavilyKey) ?? '').trim();
+    _webSearchBraveKey = (_prefs!.getString(_prefsWebSearchBraveKey) ?? '').trim();
     final root = await getApplicationSupportDirectory();
     _modelsDir = Directory(p.join(root.path, 'models'));
     await _modelsDir!.create(recursive: true);
@@ -222,6 +262,36 @@ class ChatController extends ChangeNotifier {
   Future<void> restoreDefaultPersonality() =>
       setPersonality(kDefaultChatPersonality);
 
+  Future<void> setWebSearchEnabled(bool value) async {
+    _webSearchEnabled = value;
+    await _prefs?.setBool(_prefsWebSearch, value);
+    _notify();
+  }
+
+  /// 更新通用搜索配置：提供方、触发策略、SearXNG 地址或 API Key（均保存在本机）。
+  Future<void> updateWebSearchConfig({
+    String? provider,
+    String? trigger,
+    String? searxngUrl,
+    String? tavilyApiKey,
+    String? braveApiKey,
+  }) async {
+    if (provider != null) _webSearchProvider = provider.trim().isEmpty ? 'auto' : provider.trim();
+    if (trigger != null) _webSearchTrigger = trigger.trim().isEmpty ? 'auto' : trigger.trim();
+    if (searxngUrl != null) _webSearchSearxngUrl = searxngUrl.trim();
+    if (tavilyApiKey != null) _webSearchTavilyKey = tavilyApiKey.trim();
+    if (braveApiKey != null) _webSearchBraveKey = braveApiKey.trim();
+    final prefs = _prefs;
+    if (prefs != null) {
+      await prefs.setString(_prefsWebSearchProvider, _webSearchProvider);
+      await prefs.setString(_prefsWebSearchTrigger, _webSearchTrigger);
+      await prefs.setString(_prefsWebSearchSearxngUrl, _webSearchSearxngUrl);
+      await prefs.setString(_prefsWebSearchTavilyKey, _webSearchTavilyKey);
+      await prefs.setString(_prefsWebSearchBraveKey, _webSearchBraveKey);
+    }
+    _notify();
+  }
+
   void clearMessages() {
     if (_generating) return;
     _messages.clear();
@@ -231,6 +301,8 @@ class ChatController extends ChangeNotifier {
     _pendingImageHeight = null;
     _error = null;
     _notice = null;
+    _searching = false;
+    _searchNotice = null;
     _notify();
   }
 
@@ -728,6 +800,8 @@ class ChatController extends ChangeNotifier {
     }
     _error = null;
     _notice = null;
+    _searching = false;
+    _searchNotice = null;
     final userText = text.isEmpty && hasImage ? '请看这张图片。' : text;
     _messages.add(
       ChatMessage(
@@ -764,8 +838,39 @@ class ChatController extends ChangeNotifier {
         : _maxContextMessages;
     final startIndex = math.max(0, recent.length - historyLimit);
     final history = recent.sublist(startIndex);
+    // 通用联网搜索：与桌面插件同一套触发/提供方模型；资料拼入 system 提示词，
+    // 回答完成后附来源与元信息；搜索失败只提示，不阻断本地回答。
+    var effectiveSystemPrompt = systemPrompt;
+    WebSearchOutcome? webSearch;
+    if (_webSearchEnabled && userText.trim().isNotEmpty) {
+      _searching = true;
+      _searchNotice = '正在联网搜索…';
+      _notify();
+      try {
+        final service = _webSearchOverride ??
+            GenericWebSearch(
+              config: webSearchConfig,
+              clientFactory: _httpClientFactory,
+            );
+        webSearch = await service.searchForMessage(userText);
+      } catch (e) {
+        webSearch = WebSearchOutcome(error: '联网搜索失败：$e');
+      }
+      _searching = false;
+      if (token != _generationToken) return;
+      if (webSearch.searched && webSearch.context.trim().isNotEmpty) {
+        effectiveSystemPrompt = '$effectiveSystemPrompt\n\n${webSearch.context}';
+        _searchNotice =
+            '已联网搜索「${webSearch.query}」· ${webSearch.provider} · ${webSearch.results.length} 个来源';
+      } else if (webSearch.error != null && webSearch.error!.trim().isNotEmpty) {
+        _searchNotice = webSearch.error;
+      } else {
+        _searchNotice = null;
+      }
+      _notify();
+    }
     final promptMessages = <LlamaChatMessage>[
-      LlamaChatMessage.fromText(role: LlamaChatRole.system, text: systemPrompt),
+      LlamaChatMessage.fromText(role: LlamaChatRole.system, text: effectiveSystemPrompt),
       for (final m in history) _toPromptMessage(m),
       _toPromptMessage(_messages.last),
     ];
@@ -824,6 +929,7 @@ class ChatController extends ChangeNotifier {
       if (token != _generationToken) return;
       _subscription = null;
       _generating = false;
+      _searching = false;
       final cleaned = reply.trim();
       if (assistantId == -1 || cleaned.isEmpty) {
         _error ??= reply.isEmpty ? '模型没有返回内容，请把问题说得更具体一些。' : '模型返回了空回答，请重试。';
@@ -834,13 +940,18 @@ class ChatController extends ChangeNotifier {
         watch.stop();
         final seconds = watch.elapsedMilliseconds / 1000;
         final parts = <String>[
+          if (webSearch != null && webSearch.searched)
+            '已联网搜索 · ${webSearch.results.length} 个来源',
           '${seconds.toStringAsFixed(1)} 秒',
           if (completionTokens != null) '$completionTokens tokens',
         ];
         final idx = _messages.indexWhere((m) => m.id == assistantId);
         if (idx != -1) {
+          final displayText = webSearch != null && webSearch.searched && webSearch.sources.isNotEmpty
+              ? '$cleaned${webSearch.sources}'
+              : cleaned;
           _messages[idx] = _messages[idx].copyWith(
-            text: cleaned,
+            text: displayText,
             meta: parts.join(' · '),
             streaming: false,
           );
@@ -851,6 +962,7 @@ class ChatController extends ChangeNotifier {
       if (token == _generationToken) {
         _error = '生成失败：${_friendlyError(e)}';
         _generating = false;
+        _searching = false;
         _subscription = null;
         final idx = _messages.lastIndexWhere((m) => m.id == assistantId);
         if (idx != -1 && reply.trim().isEmpty) {
@@ -884,6 +996,7 @@ class ChatController extends ChangeNotifier {
       } catch (_) {}
     }
     _generating = false;
+    _searching = false;
     final idx = _messages.lastIndexWhere((m) => !m.fromUser && m.streaming);
     if (idx != -1) {
       _messages[idx] = _messages[idx].copyWith(meta: '已停止', streaming: false);
