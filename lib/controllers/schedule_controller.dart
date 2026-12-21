@@ -11,13 +11,16 @@ import '../schedule/scheduled_course.dart';
 /// 离线课表：首次给出一份示例课表，用户可增删改并按星期查看。
 class ScheduleController extends ChangeNotifier {
   static const _prefsKey = 'schedule.courses.v1';
+  static const _kSemesterStartDate = 'schedule.semesterStartDate';
 
   List<Course> _courses = const [];
+  DateTime? _semesterStartDate;
   SharedPreferences? _prefs;
   bool _loaded = false;
   bool _disposed = false;
 
   List<Course> get courses => List.unmodifiable(_courses);
+  DateTime? get semesterStartDate => _semesterStartDate;
   bool get loaded => _loaded;
 
   static List<Course> sampleCourses() => const [
@@ -92,8 +95,30 @@ class ScheduleController extends ChangeNotifier {
     } else {
       _courses = List<Course>.of(Course.decodeList(raw));
     }
+    final storedStartDate = _prefs!.getString(_kSemesterStartDate);
+    if (storedStartDate != null) {
+      final parsed = DateTime.tryParse(storedStartDate);
+      if (parsed != null) {
+        _semesterStartDate = DateTime(parsed.year, parsed.month, parsed.day);
+      }
+    }
     _loaded = true;
     _notify();
+  }
+
+  /// 设置学期开始日期（用于把日期换算为教学周，进而按结课周筛选当日课表）。
+  Future<void> setSemesterStartDate(DateTime date) async {
+    final day = DateTime(date.year, date.month, date.day);
+    _semesterStartDate = day;
+    _notify();
+    final prefs = _prefs;
+    if (prefs == null) return;
+    await prefs.setString(
+      _kSemesterStartDate,
+      '${day.year.toString().padLeft(4, '0')}-'
+          '${day.month.toString().padLeft(2, '0')}-'
+          '${day.day.toString().padLeft(2, '0')}',
+    );
   }
 
   void _notify() {
@@ -109,8 +134,8 @@ class ScheduleController extends ChangeNotifier {
     );
   }
 
-  List<Course> coursesForWeekday(int weekday) {
-    final result = _courses.where((c) => c.weekday == weekday).toList()
+  List<Course> _sortedCourses(Iterable<Course> source) {
+    final result = source.toList()
       ..sort((a, b) {
         final byStart = a.startSection.compareTo(b.startSection);
         return byStart != 0 ? byStart : a.name.compareTo(b.name);
@@ -118,7 +143,45 @@ class ScheduleController extends ChangeNotifier {
     return result;
   }
 
-  List<Course> coursesForDate(DateTime time) => coursesForWeekday(time.weekday);
+  /// 某星期的全部课程（不做教学周过滤；课表页/设置页展示用）。
+  List<Course> coursesForWeekday(int weekday) {
+    return _sortedCourses(_courses.where((c) => c.weekday == weekday));
+  }
+
+  /// 给定日期所在的教学周（与桌面版一致：开学日期所在周为第 1 周，周日换周）。
+  ///
+  /// 尚未设置开学日期或日期早于第 1 周时返回 null。
+  int? teachingWeekFor(DateTime date) {
+    final start = _semesterStartDate;
+    if (start == null) return null;
+    final anchor = start.subtract(Duration(days: start.weekday % 7));
+    final target = DateTime(date.year, date.month, date.day);
+    final days = target.difference(anchor).inDays;
+    if (days < 0) return null;
+    return days ~/ 7 + 1;
+  }
+
+  /// 课程在 [date] 当天是否仍然开设（按教务导入的结课周筛选）。
+  ///
+  /// - 手工/示例课程没有教学周（[Course.weeks] 为空）：每周都上；
+  /// - 导入课程带教学周：设置了开学日期后，仅在该日期对应教学周在
+  ///   [Course.weeks] 内时显示；结课周之后的日期不再出现；
+  /// - 尚未设置开学日期或旧数据没有教学周时，回退为按星期显示（页面会提示设置开学日期）。
+  bool isCourseActiveOn(Course course, DateTime date) {
+    if (!course.hasTeachingWeeks) return true;
+    if (_semesterStartDate == null) return true;
+    final week = teachingWeekFor(date);
+    return week != null && course.weeks.contains(week);
+  }
+
+  /// 某一天（当日）实际要上的课：按星期 + 教学周/结课时间过滤，并按开始节次排序。
+  List<Course> coursesForDate(DateTime time) {
+    return _sortedCourses(
+      _courses.where(
+        (c) => c.weekday == time.weekday && isCourseActiveOn(c, time),
+      ),
+    );
+  }
 
   /// 今天还没结束的课程（按开始节次排序）。
   List<Course> upcomingForDate(DateTime time) {
@@ -162,7 +225,7 @@ class ScheduleController extends ChangeNotifier {
 
   /// 把桌面版 `ScheduledCourse`（教务 xkxx 格式）转换为随身版课表条目。
   /// 每一条「星期 + 节次 + 地点」的上课安排转为一条可编辑的 Course；
-  /// 同名课程共用颜色。桌面版的教学周信息不参与手机课表的按周显示。
+  /// 同名课程共用颜色；保留每条安排的教学周（决定开课/结课时间）。
   static List<Course> coursesFromScheduled(List<ScheduledCourse> imported) {
     final result = <Course>[];
     var serial = 0;
@@ -195,6 +258,10 @@ class ScheduleController extends ChangeNotifier {
             startSection: meeting.startSection,
             endSection: meeting.endSection,
             colorIndex: colorIndex,
+            weeks: List<int>.unmodifiable(
+              (meeting.weeks.where((w) => w >= 1 && w <= 60).toSet().toList()
+                ..sort()),
+            ),
           ),
         );
       }

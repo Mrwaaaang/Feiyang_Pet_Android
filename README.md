@@ -31,6 +31,18 @@
 
 > 截图由 Flutter golden 在 390×844 手机视口渲染（测试环境用微软雅黑替代 Android 系统中文字体，真机使用系统字体）；多模态聊天的图片与回答是真实主机模型测试内容的界面还原，用于展示布局与配色。所有截图均为 fy-ui 工业风主题。
 
+## v1.3.3 课表按结课时间显示当日课表
+
+- **教务导入不再丢弃教学周**：每条「星期+节次+地点」安排都会保存对应的 `weeks`（升序去重、持久化）；旧版本保存的课程没有教学周仍兼容读取。
+- **课表页新增「开学日期」**：在课表页顶部提示条点「设置/修改」，选择学期开始日期（本机持久化）；按与桌面版一致的「周日换周」换算教学周，提示条会显示当前第几教学周。
+- **当日课表按教学周/结课时间过滤**：
+  - 首页「今日课程 · 门」、今日课程列表、「下一节 / 今日已下课 / 今天没课」与专注页快捷信息全部使用 `coursesForDate()`，只显示当天仍在上课的课程；
+  - 导入课程在结课周之后自动从当日课表隐藏；学期开始前不显示导入课程；
+  - 手工添加/示例课程没有教学周，保持「每周都上」；旧数据（无 `weeks`）或尚未设置开学日期时回退为原来的按星期显示，并在课表页提示设置开学日期。
+- **课表卡片显示教学周与结课日期**（如「第 1–16 周 · 结课 6月24日」）；课程编辑器保留导入课程的教学周只读说明。
+- **升级后请操作一次**：在课表页设置「开学日期」，并重新导入一次教务课表（旧版本已保存的课程没有教学周，无法补回每门课的结课周）。
+- 验证：`flutter analyze --no-pub` 零问题；`flutter test --no-pub` **44 项通过 + 3 项真实环境联调跳过**（新增 `schedule_end_time_test.dart` 4 项：教学周解析/持久化、开学日期→教学周与结课日期、下一节/今日过滤与持久化、导入保留教学周；`schedule_import_test.dart` 增加 weeks 断言）。v1.3.3+7 APK：`106,263,316` 字节，SHA-256 `7c289fbd0245b54ce278cf79c35443e4287644d4d1b4b0fe648743dab3ecf10f`。
+
 ## v1.3.2 动效回归：每次进入都有编排，页面不再静态
 
 - 修完 v1.3.1 的闪动后去掉得太狠：切标签不再重建/重播，今日与课表的逐行动效也被删，结果页面只在首次打开动一下，之后切来切去像静态界面。本版在不重建任何页面 State 的前提下，把分块入场、数字落定、逐行亮起和快门重新编排回来。
@@ -140,7 +152,8 @@
   3. 找到包含 `xkxx` 的响应（如 `calendarSemesterCurriculum` 接口），点击 Response 全选复制。
   4. 粘贴到输入框，点击「校验并预览」，确认无误后「保存导入」。也可「从剪贴板粘贴」。
   - 解析直接移植桌面版 `JwxtScheduleParser`，错误提示同款；导入前必须预览，保存会替换本机旧课表并二次确认。
-- 转换：每个「星期 + 节次 + 地点 + 老师」的上课安排转成一条可编辑课表条目，同名课程共用颜色；教学周不参与手机按周显示，超出 1–12 节会明确报错。
+- 转换：每个「星期 + 节次 + 地点 + 老师」的上课安排转成一条可编辑课表条目，同名课程共用颜色；**保留每条安排的教学周**（决定开课/结课时间），超出 1–12 节会明确报错。
+- 课表页点顶部提示条设置「开学日期」后，按教学周（周日换周）与结课时间过滤当日课表：首页今日课程与下一节课只显示当天仍在上的课，结课后自动隐藏；手工/示例课程默认每周都上。旧版本导入的课程没有教学周，需重新导入一次。
 
 ### 5. 软件更新（与桌面版同地址）
 
@@ -156,9 +169,9 @@
 
 ## 下载与安装
 
-- **直接下载 APK（v1.3.2，动效回归与快门升级，101.1 MB）**：[FeiyangPet-Android-v1.3.2.apk](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/download/v1.3.2/FeiyangPet-Android-v1.3.2.apk)
-- **SHA-256**：`2243dfc42cfe8cbbdc6c8ab85ff8372c6caacff1783026732cbe5584f7952e15`
-- 历史版本：[v1.3.1（动效稳定性）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.1)、[v1.3.0（fy-ui 界面与动效）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.0)、[v1.2.0（Gemma 4 E2B 多模态）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.2.0)、[v1.1.0（更新服务器与课表导入）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.1.0)、[v1.0.0](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.0.0)。
+- **直接下载 APK（v1.3.3，课表按结课时间显示当日课表，101.3 MB）**：[FeiyangPet-Android-v1.3.3.apk](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/download/v1.3.3/FeiyangPet-Android-v1.3.3.apk)
+- **SHA-256**：`7c289fbd0245b54ce278cf79c35443e4287644d4d1b4b0fe648743dab3ecf10f`
+- 历史版本：[v1.3.2（动效回归）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.2)、[v1.3.1（动效稳定性）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.1)、[v1.3.0（fy-ui 界面与动效）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.3.0)、[v1.2.0（Gemma 4 E2B 多模态）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.2.0)、[v1.1.0（更新服务器与课表导入）](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.1.0)、[v1.0.0](https://github.com/Mrwaaaang/Feiyang_Pet_Android/releases/tag/v1.0.0)。
 - GitHub Releases 提供 release APK（debug keystore 签名，仅用于个人侧载；上架商店前请自行替换正式签名）。
 - 要求 **Android 8.0（API 26）及以上，arm64-v8a 真机或 x86_64 模拟器**；APK 只包含 arm64-v8a / x86_64 两套 llama.cpp 原生运行时，不支持 32 位 ARM；**不包含任何模型权重**。
 - 首次使用 →「聊天」→「下载 Gemma 3 1B（769 MB）」或「高性能手机：Gemma 4 E2B 多模态」→ 下载后自动加载；也可以导入已有 GGUF。加载 E2B 后输入框左侧会出现选图按钮。
@@ -212,16 +225,17 @@ lib/
 assets/                         应用图标、飞扬娘角色 WebP、字体
 docs/                           UPDATE_SERVER.md、screenshots/
 tool/publish_android_manifest.py  Ed25519 签名 Android 更新清单生成器
-test/                           40 项单元/Widget/在线服务 mock 测试 + 3 项可选真实环境联调
+test/                           44 项单元/Widget/在线服务 mock 测试 + 3 项可选真实环境联调
 ```
 
 ## 测试与验证
 
 - `flutter analyze --no-pub`：**No issues found**
-- `flutter test --no-pub`：**40 项通过 + 3 项真实环境联调按环境变量跳过**
+- `flutter test --no-pub`：**44 项通过 + 3 项真实环境联调按环境变量跳过**
   - 原有 26 项：`app_logic_test`（3）、`app_widget_test`（4，含软件更新面板 v1.3.2 与「切换底部标签保留课表选中星期」状态回归）、`schedule_import_test`（4）、`schedule_online_service_test`（7，Mock HTTP）、`schedule_import_widget_test`（2）、`update_controller_test`（7）。
   - `multimodal_test.dart`（6）：模型目录文件大小/SHA/URL 与两档字段；图片预处理（1400×900 → 1280 宽 JPEG、小图保持、拒绝无效/空图）；初始化与旧 `chat.modelPath` 迁移、E2B 需 mmproj 齐全；纯文字档拒绝图片、E2B 未加载提示；多文件 E2B 下载从 `.part` 的 `Range: bytes=1300-` 续传、双文件 SHA-256 通过、删除释放；下载内容哈希不符会清理文件并报错。
   - `multimodal_widget_test.dart`（2）：模型面板两端档位、下载前确认（3.17 GB / 8 GB+ / 断点续传说明）；多模态聊天图片消息气泡、待发送缩略图/移除、无文字仅图片发送。
+  - `schedule_end_time_test.dart`（4，v1.3.3）：教学周反序列化/复制/持久化；开学日期→教学周（周日换周）与结课日期换算；今日课程与下一节课按结课周过滤、开学日期持久化；教务导入保留每条安排的教学周并按结课周隐藏已结课课程。
   - `fy_ui_test.dart`（5）：`FyPalette` 深色语义色与 40px 方格 / 9px 切角 token；系统「减少动态效果」时 `FyIn` 直接透传终态；`FyButton` 擦入点击、`FySegmented` 的 `FySlidingSelector` 280ms 位移——**v1.3.2 增加 100ms 中间帧断言**，偏移严格递增而非瞬移；`FyIn/FyDrive` 到位后不重建子树、State 与计数保持；**v1.3.2 新增** `FyMotionScope` epoch 重播测试：动画中透明度 <1、`FySettle` 回到过渡数字、State 对象不变。
 - **真实 Gemma 4 E2B 多模态联调（Windows 主机，设置 `FEIYANG_TEST_MULTIMODAL_ROOT`）通过**：用同一套 `ChatController` + llamadart/llama.cpp CPU 运行时加载真实 Q4_0 主模型 + Q8_0 mmproj（3.1 秒）；对一张包含红圆、蓝方、绿条与文字 “APPLE 42” 的测试图提问，**5 次流式增量刷新、13.2 秒、73 tokens**，中文回答正确识别「红色圆形、蓝色方形、绿色横条、APPLE 42」；追问形状回答「圆、方和条状」；清空后仅发图片也能回答。
 - **真实 Gemma 3 1B 联调（Windows 主机，`FEIYANG_TEST_GGUF_PATH`）**：v1.2.0 回归通过——10 次流式增量、约 1.9 秒、58 tokens、多轮与停止/卸载正常。

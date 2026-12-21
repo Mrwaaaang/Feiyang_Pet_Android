@@ -101,10 +101,37 @@ class _SchedulePageState extends State<SchedulePage> {
     setState(() => _weekday = DateTime.now().weekday);
     showFyToast(
       context,
-      '已导入 $count 条课表安排，保存在本机。',
+      schedule.semesterStartDate == null
+          ? '已导入 $count 条课表安排；请设置开学日期，按结课时间显示当日课表。'
+          : '已导入 $count 条课表安排，保存在本机。',
       tone: FyTone.ok,
       bottomOffset: 92,
     );
+  }
+
+  Future<void> _pickSemesterStartDate(DateTime now) async {
+    final current = schedule.semesterStartDate;
+    final picked = await showFyDatePicker(
+      context,
+      initial: current ?? now,
+      first: DateTime(now.year - 2),
+      last: DateTime(now.year + 2, 12, 31),
+    );
+    if (picked == null || !mounted) return;
+    await schedule.setSemesterStartDate(picked);
+    if (!mounted) return;
+    showFyToast(
+      context,
+      '开学日期已设为 ${picked.year}年${picked.month}月${picked.day}日，将按教学周/结课时间显示当日课表。',
+      tone: FyTone.ok,
+      bottomOffset: 92,
+    );
+  }
+
+  String? _courseMeta(Course course) {
+    if (!course.hasTeachingWeeks) return null;
+    final end = course.endDateFor(schedule.semesterStartDate);
+    return '${course.weeksLabel}${end == null ? '' : ' · 结课 ${end.month}月${end.day}日'}';
   }
 
   @override
@@ -119,8 +146,16 @@ class _SchedulePageState extends State<SchedulePage> {
           now.day,
         ).subtract(Duration(days: now.weekday - 1));
         final selectedDate = monday.add(Duration(days: _weekday - 1));
-        final courses = schedule.coursesForWeekday(_weekday);
+        final courses = schedule.coursesForDate(selectedDate);
         final currentMinutes = now.hour * 60 + now.minute;
+        final startDate = schedule.semesterStartDate;
+        final teachingWeek = schedule.teachingWeekFor(now);
+        final hasImportedWeeks = schedule.courses.any(
+          (course) => course.hasTeachingWeeks,
+        );
+        final startDateLabel = startDate == null
+            ? ''
+            : '${startDate.year}年${startDate.month}月${startDate.day}日';
         return FyPageBody(
           title: '课表',
           subtitle: 'SCHEDULE',
@@ -219,6 +254,21 @@ class _SchedulePageState extends State<SchedulePage> {
                 ),
               ),
             ),
+            const SizedBox(height: 10),
+            FyNotice(
+              startDate == null
+                  ? hasImportedWeeks
+                        ? '已导入教学周：设置开学日期后，将按结课时间只显示当日仍在上的课程。'
+                        : '设置开学日期后，可按教学周与结课时间显示当日课表。'
+                  : teachingWeek == null
+                  ? '开学日期：$startDateLabel · 尚未到第 1 教学周。'
+                  : '开学日期：$startDateLabel · 当前第 $teachingWeek 教学周（周日换周）· 已按结课时间筛选当日课表。',
+              tone: startDate == null && hasImportedWeeks
+                  ? FyTone.warn
+                  : FyTone.info,
+              actionLabel: startDate == null ? '设置' : '修改',
+              onTap: () => _pickSemesterStartDate(now),
+            ),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -273,6 +323,7 @@ class _SchedulePageState extends State<SchedulePage> {
                                 currentMinutes &&
                             sectionEndMinutes(courses[ci].endSection) >
                                 currentMinutes,
+                        meta: _courseMeta(courses[ci]),
                         onTap: () => _openEditor(course: courses[ci]),
                       ),
                     ),
@@ -282,7 +333,7 @@ class _SchedulePageState extends State<SchedulePage> {
               ),
             const SizedBox(height: 8),
             const FyNotice(
-              '首次打开预置了一份示例课表，点课程可编辑或删除。节次时间：上午 08:00 开始，下午 14:00 开始，晚上 19:00 开始；数据只保存在本机。',
+              '点课程可编辑或删除。导入课程会保留教学周：设置开学日期后，首页与课表只显示当天仍在上的课，结课后自动隐藏；手工课程默认每周都上。节次时间：上午 08:00 开始，下午 14:00 开始，晚上 19:00 开始；数据只保存在本机。',
               tone: FyTone.info,
             ),
             const SizedBox(height: 6),
@@ -307,12 +358,14 @@ class _CourseCard extends StatelessWidget {
     required this.course,
     required this.color,
     required this.ongoing,
+    this.meta,
     required this.onTap,
   });
 
   final Course course;
   final Color color;
   final bool ongoing;
+  final String? meta;
   final VoidCallback onTap;
 
   @override
@@ -412,6 +465,15 @@ class _CourseCard extends StatelessWidget {
                               style: FyType.body(11.5, color: FyColors.dim),
                             ),
                           ],
+                          if (meta != null) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              meta!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: FyType.mono(10, color: FyColors.dim),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -465,6 +527,7 @@ class _CourseEditorState extends State<_CourseEditor> {
   late int _startSection;
   late int _endSection;
   late int _colorIndex;
+  late List<int> _weeks;
   String? _nameError;
 
   @override
@@ -478,6 +541,7 @@ class _CourseEditorState extends State<_CourseEditor> {
     _startSection = c?.startSection ?? 1;
     _endSection = c?.endSection ?? 2;
     _colorIndex = c?.colorIndex ?? 0;
+    _weeks = c?.weeks ?? const <int>[];
   }
 
   @override
@@ -503,6 +567,7 @@ class _CourseEditorState extends State<_CourseEditor> {
       startSection: _startSection,
       endSection: _endSection < _startSection ? _startSection : _endSection,
       colorIndex: _colorIndex,
+      weeks: _weeks,
     );
     Navigator.of(context).pop(_EditorResult.save(course));
   }
@@ -589,6 +654,13 @@ class _CourseEditorState extends State<_CourseEditor> {
               ],
             ),
             const SizedBox(height: 14),
+            if (_weeks.isNotEmpty) ...[
+              Text(
+                '教学周：${widget.course!.weeksLabel}（来自教务导入，结课后自动从当日课表隐藏）',
+                style: FyType.mono(10.5, color: FyColors.dim),
+              ),
+              const SizedBox(height: 12),
+            ],
             Text('星期', style: FyType.mono(10.5, color: FyColors.gray)),
             const SizedBox(height: 7),
             Container(

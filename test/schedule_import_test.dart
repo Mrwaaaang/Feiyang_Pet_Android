@@ -114,12 +114,17 @@ void main() {
     expect(converted[0].endSection, 4);
     expect(converted[0].teacher, '张三');
     expect(converted[0].location, '江安校区 江安一教 A101');
+    // 教学周不再丢失：高等数学第一次安排在第 1/3/5 周，第二次安排在第 1/3 周。
+    expect(converted[0].weeks, [1, 3, 5]);
+    expect(converted[0].weeksLabel, '第 1、3、5 周');
     expect(converted[1].weekday, 3);
+    expect(converted[1].weeks, [1, 3]);
     expect(converted[2].name, '线性代数');
     expect(converted[2].weekday, 2);
     expect(converted[2].startSection, 5);
     expect(converted[2].endSection, 6);
     expect(converted[2].location, isEmpty);
+    expect(converted[2].weeks, [1, 2, 3]);
     // 同一门课的不同上课安排使用相同颜色。
     expect(converted[0].colorIndex, converted[1].colorIndex);
     // id 唯一。
@@ -134,6 +139,7 @@ void main() {
     await restored.init();
     expect(restored.courses, hasLength(3));
     expect(restored.coursesForWeekday(3).single.location, '江安校区 江安一教 B202');
+    expect(restored.courses.first.weeks, [1, 3, 5]);
     controller.dispose();
     restored.dispose();
   });

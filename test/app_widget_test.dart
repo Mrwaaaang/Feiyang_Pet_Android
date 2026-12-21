@@ -68,7 +68,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('软件更新'), findsOneWidget);
-    expect(find.text('当前 v1.3.2（build 6）'), findsOneWidget);
+    expect(find.text('当前 v1.3.3（build 7）'), findsOneWidget);
     expect(find.text('与桌面版同地址'), findsOneWidget);
     expect(find.textContaining('feiyangup.misakamikoto.com.cn'), findsWidgets);
     expect(find.text('检查更新'), findsOneWidget);

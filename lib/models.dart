@@ -63,6 +63,7 @@ class Course {
     required this.startSection,
     required this.endSection,
     this.colorIndex = 0,
+    this.weeks = const <int>[],
   });
 
   final String id;
@@ -73,6 +74,52 @@ class Course {
   final int startSection;
   final int endSection;
   final int colorIndex;
+
+  /// 上课教学周（来自教务导入，升序去重）。空列表表示「每周都上」：
+  /// 手工添加/示例课程和旧版本保存的课程没有教学周信息，保持原有按星期显示行为。
+  final List<int> weeks;
+
+  bool get hasTeachingWeeks => weeks.isNotEmpty;
+
+  int? get firstWeek => hasTeachingWeeks ? weeks.first : null;
+  int? get lastWeek => hasTeachingWeeks ? weeks.last : null;
+
+  /// 例如「第 1–8 周」「第 1、3、5 周」；用于课表卡片与详情说明。
+  String get weeksLabel {
+    if (weeks.isEmpty) return '每周';
+    final sorted = weeks.toSet().toList()..sort();
+    final parts = <String>[];
+    var start = sorted.first;
+    var prev = sorted.first;
+    for (var i = 1; i < sorted.length; i++) {
+      final w = sorted[i];
+      if (w == prev + 1) {
+        prev = w;
+        continue;
+      }
+      parts.add(start == prev ? '$start' : '$start–$prev');
+      start = w;
+      prev = w;
+    }
+    parts.add(start == prev ? '$start' : '$start–$prev');
+    return '第 ${parts.join('、')} 周';
+  }
+
+  /// 按学期开始日期推算本门课的结课日期（最后一次上课的日期）。
+  ///
+  /// 与桌面版一致，教学周以周日为起点（周日换周）：开学日期所在周为第 1 周。
+  /// 没有教学周或尚未设置开学日期时返回 null。
+  DateTime? endDateFor(DateTime? semesterStartDate) {
+    if (semesterStartDate == null || weeks.isEmpty) return null;
+    final startDay = DateTime(
+      semesterStartDate.year,
+      semesterStartDate.month,
+      semesterStartDate.day,
+    );
+    final anchor = startDay.subtract(Duration(days: startDay.weekday % 7));
+    final dayOffset = weekday == 7 ? 0 : weekday;
+    return anchor.add(Duration(days: (lastWeek! - 1) * 7 + dayOffset));
+  }
 
   String get timeRange => sectionRange(startSection, endSection);
   String get sectionLabel => '第 $startSection–$endSection 节';
@@ -86,6 +133,7 @@ class Course {
     int? startSection,
     int? endSection,
     int? colorIndex,
+    List<int>? weeks,
   }) => Course(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -95,6 +143,7 @@ class Course {
     startSection: startSection ?? this.startSection,
     endSection: endSection ?? this.endSection,
     colorIndex: colorIndex ?? this.colorIndex,
+    weeks: weeks ?? this.weeks,
   );
 
   Map<String, dynamic> toJson() => {
@@ -106,6 +155,7 @@ class Course {
     'startSection': startSection,
     'endSection': endSection,
     'colorIndex': colorIndex,
+    if (weeks.isNotEmpty) 'weeks': weeks,
   };
 
   static Course? fromJson(Object? raw) {
@@ -125,6 +175,17 @@ class Course {
     final wd = weekday.toInt().clamp(1, 7);
     final s = start.toInt().clamp(1, 12);
     final e = end.toInt().clamp(s, 12);
+    final rawWeeks = raw['weeks'];
+    final weeks = <int>{};
+    if (rawWeeks is List) {
+      for (final item in rawWeeks) {
+        if (item is num) {
+          final week = item.toInt();
+          if (week >= 1 && week <= 60) weeks.add(week);
+        }
+      }
+    }
+    final sortedWeeks = weeks.toList()..sort();
     return Course(
       id: id,
       name: name,
@@ -136,6 +197,7 @@ class Course {
       colorIndex: raw['colorIndex'] is num
           ? (raw['colorIndex'] as num).toInt().clamp(0, 5)
           : 0,
+      weeks: List<int>.unmodifiable(sortedWeeks),
     );
   }
 

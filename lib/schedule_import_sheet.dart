@@ -380,8 +380,9 @@ class _ScheduleImportSheetState extends State<ScheduleImportSheet> {
                     ],
                     const SizedBox(height: 10),
                     Text(
-                      '随身版课表按星期显示，会保留课程名、老师、地点、星期与节次；'
-                      '教务教学周/学期信息不参与本机按周显示。导入只保存在本机。',
+                      '会保留课程名、老师、地点、星期、节次与教务教学周；'
+                      '在课表页设置开学日期后，按教学周/结课时间显示当日课表，结课后自动隐藏。'
+                      '导入只保存在本机。',
                       style: FyType.body(11, color: FyColors.dim, height: 1.55),
                     ),
                   ],
