@@ -287,39 +287,33 @@ class _ChatPageState extends State<ChatPage> {
                     ],
                   ),
                   const SizedBox(height: 3),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: chat.generating
-                        ? null
-                        : () => showWebSearchSheet(context, chat),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.travel_explore_rounded,
-                          size: 12,
-                          color: chat.webSearchEnabled
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.travel_explore_rounded,
+                        size: 12,
+                        color: chat.webSearchEnabled
+                            ? FyColors.ok
+                            : FyColors.dim,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: FyMono(
+                          chat.searching
+                              ? '正在联网搜索…'
+                              : (chat.searchNotice ??
+                                    '联网搜索 / ${chat.webSearchEnabled ? chat.webSearchProvider : '关'}${chat.webSearchEnabled && chat.webSearchTrigger != 'auto' ? ' · ${chat.webSearchTrigger}' : ''}'),
+                          size: 9.5,
+                          color: chat.searchNotice != null &&
+                                  !chat.searchNotice!.startsWith('已联网搜索')
+                              ? FyColors.danger
+                              : chat.webSearchEnabled
                               ? FyColors.ok
                               : FyColors.dim,
+                          maxLines: 1,
                         ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: FyMono(
-                            chat.searching
-                                ? '正在联网搜索…'
-                                : (chat.searchNotice ??
-                                      '联网搜索 / ${chat.webSearchEnabled ? chat.webSearchProvider : '关'}${chat.webSearchEnabled && chat.webSearchTrigger != 'auto' ? ' · ${chat.webSearchTrigger}' : ''} · 点此设置'),
-                            size: 9.5,
-                            color: chat.searchNotice != null &&
-                                    !chat.searchNotice!.startsWith('已联网搜索')
-                                ? FyColors.danger
-                                : chat.webSearchEnabled
-                                ? FyColors.ok
-                                : FyColors.dim,
-                            maxLines: 1,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 3),
                   Row(
@@ -887,9 +881,44 @@ class _Composer extends StatelessWidget {
                       ),
                     ],
                   ),
+                  ),
                 ),
               ),
+          // 联网搜索主界面直接开关：一点即开/关；高级提供方配置在右侧小按钮里。
+          Padding(
+            padding: const EdgeInsets.only(bottom: 7),
+            child: Row(
+              children: [
+                FySwitch(
+                  value: chat.webSearchEnabled,
+                  onChanged: (value) => unawaited(chat.setWebSearchEnabled(value)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    chat.webSearchEnabled
+                        ? '联网搜索已开启 · ${chat.webSearchProvider == 'auto' ? '自动选择提供方' : chat.webSearchProvider}'
+                        : '联网搜索已关闭 · 纯本地回答',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: FyType.body(
+                      11.5,
+                      color: chat.webSearchEnabled
+                          ? FyColors.ink2
+                          : FyColors.dim,
+                      weight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                FyIconAction(
+                  icon: Icons.tune_rounded,
+                  tooltip: '搜索提供方设置',
+                  onPressed: () => showWebSearchSheet(context, chat),
+                ),
+              ],
             ),
+          ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
